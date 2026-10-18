@@ -1,9 +1,11 @@
 <RCC>
     <qresource prefix="/image">
         <file>image/back.gif</file>
-        <file>image/next.gif</file>
-        <file>image/start_stop.gif</file>
         <file>image/icon.png</file>
+        <file>image/next.gif</file>
+        <file>image/start.gif</file>
+        <file>image/start_stop.gif</file>
+        <file>image/stop.gif</file>
         <file>image/this.svg</file>
     </qresource>
 </RCC>

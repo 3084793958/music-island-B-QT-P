@@ -1,235 +1,77 @@
 #include "showkeyplugin.h"
-#include<QListView>
-#include<QMessageBox>
-#include<unistd.h>
-#include<fstream>
-#include<QFontDialog>
-#include<QColorDialog>
-#include<QRgba64>
-#include<stdio.h>
-#include <QDBusConnection>
-#include <QDBusMessage>
-int getRand(int min,int max);
-int getRand(int min,int max)
-{
-    return (rand()%(max-min+1))+min;
-}
-void setSrand();
-void setSrand()
-{
-    srand(static_cast<unsigned int>(time(nullptr)));
-}
+#include "musicisland_loader_dialog.h"
+#include "core/libraryload/global_loader.h"
+#include "core/libraryload/multimedia_loader.h"
+#include "core/libraryload/qnetwork_loader.h"
+#include "core/libraryload/qdbus_loader.h"
+#include "interfaces/loader/multimedia_loader_interface.h"
+#include "interfaces/loader/qnetwork_loader_interface.h"
+#include "interfaces/loader/qdbus_loader_interface.h"
+#include "core/tools/trans/trans_sender.h"
+#include <QFile>
+#include <QDir>
+#include <QFileInfo>
+#include <QFileDialog>
+#include <QFontDialog>
+#include <QColorDialog>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QApplication>
+#include <QVBoxLayout>
+#include <cmath>
+#include <fstream>
 ShowKeyPlugin::ShowKeyPlugin(QObject *parent)
     : QObject(parent)
 {
-    setSrand();
-    update_timer->setInterval(50);
-    to_find_lyric->setInterval(10000);
-    connect(update_timer,SIGNAL(timeout()),this,SLOT(timer_update()));
-    connect(to_do_timer,SIGNAL(timeout()),this,SLOT(timer_to_do()));
-    connect(to_find_lyric,SIGNAL(timeout()),this,SLOT(find_lyric_timer()));
-    update_timer->start();
-    to_find_lyric->start();
-    connect(play_main,&QMediaPlayer::stateChanged,[=]()
-    {
-        if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-        {
-            m_popupWidget->now_playing = 0;
-            if (m_pluginWidget->play_files.size() == 0)
-            {
-                return;
-            }
-        }
-        switch(play_main->state())
-        {
-        case QMediaPlayer::StoppedState:
-        {
-            lyricsID=0;
-            if ((((!not_do_anything)or(first_time==true&&play_main->position()==play_main->duration()))and(!out_thing)and(!change_change))or(play_main->position()==play_main->duration()))
-            {
-                first_time=false;
-                not_do_anything=false;
-                change_change=false;
-            if (m_popupWidget->the_way_of_playing==2)
-            {
-                number_help=-5;
-                play_main->play();
-            }
-            if (m_popupWidget->the_way_of_playing==1)
-            {
-                if (m_popupWidget->now_playing==m_pluginWidget->play_files_simple.size()-1)
-                {
-                    QModelIndex index=m_popupWidget->listmodel->index(0);
-                    m_popupWidget->now_playing=0;
-                    m_popupWidget->show_music->setCurrentIndex(index);
-                    m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                    number_help=-5;
-                    play_main->play();
-                }
-                else
-                {
-                    QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing+1);
-                    m_popupWidget->now_playing++;
-                    m_popupWidget->show_music->setCurrentIndex(index);
-                    m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                    number_help=-5;
-                    play_main->play();
-                }
-            }
-            if (m_popupWidget->the_way_of_playing==3)
-            {
-                int random_number=getRand(0,m_pluginWidget->play_files_simple.size()-1);
-                QModelIndex index=m_popupWidget->listmodel->index(random_number);
-                m_popupWidget->now_playing=random_number;
-                m_popupWidget->show_music->setCurrentIndex(index);
-                m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                number_help=-5;
-                play_main->play();
-            }
-            if (m_popupWidget->the_way_of_playing==4)
-            {
-                if (m_popupWidget->q==0)
-                {
-                    m_popupWidget->q=1;
-                }
-                int last_number=int((double(m_popupWidget->p)/m_popupWidget->q)*pow(m_popupWidget->now_playing,m_popupWidget->n)+m_popupWidget->b);
-                if (last_number<0)
-                {
-                    last_number=0;
-                }
-                if (last_number>m_pluginWidget->play_files_simple.size()-1)
-                {
-                    last_number=m_pluginWidget->play_files_simple.size()-1;
-                }
-                QModelIndex index=m_popupWidget->listmodel->index(last_number);
-                m_popupWidget->now_playing=last_number;
-                m_popupWidget->show_music->setCurrentIndex(index);
-                m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                m_pluginWidget->already_start=true;
-                number_help=-5;
-                play_main->play();
-            }
-            }
-            else
-            {
-                not_do_anything=false;
-            }
-            if (out_thing)
-            {
-                out_thing=false;
-            }
-            if (change_change)
-            {
-                change_change=false;
-            }
-            lyricsID=0;
-            QString files_url=m_pluginWidget->play_files[m_popupWidget->now_playing];
-            int index;
-            index=files_url.lastIndexOf(".");
-            files_url.truncate(index);
-            files_url.append(".lrc");
-            QFile file(files_url);
-            lyric_time.clear();
-            lyric_text.clear();
-            m_popupWidget->show_lyric->setText("");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("");
-            m_pluginWidget->lyric_main_2->setText("");
-            if (file.open(QIODevice::ReadOnly|QIODevice::Text))
-            {
-                ifstream load_data;
-                load_data.open(files_url.toStdString(),ios::in);
-                string s;
-                QRegularExpression regularExpression("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?");
-                while(getline(load_data,s))
-                {
-                    int index = 0;
-                    QRegularExpressionMatch match;
-                    match = regularExpression.match(QString::fromStdString(s),index);
-                    if(match.hasMatch())
-                    {
-                        int totalTime = match.captured(1).toInt() * 60000 + match.captured(2).toInt() * 1000;
-                        QString currentText =QString::fromStdString(match.captured(4).toStdString());
-                        lyric_text.push_back(currentText);
-                        lyric_time.push_back(totalTime);
-                    }
-                }
-            }
-            else
-            {
-                m_popupWidget->show_lyric->setText("无歌词");
-                m_popupWidget->show_lyric_next->setText("");
-                m_pluginWidget->lyric_main_1->setText("无歌词");
-                m_pluginWidget->lyric_main_2->setText("");
-            }
-            break;
-        }
-        case QMediaPlayer::PlayingState:
-        {
-            if (play_main->position()==0)
-            {
-            lyricsID=0;
-            QString files_url=m_pluginWidget->play_files[m_popupWidget->now_playing];
-            int index;
-            index=files_url.lastIndexOf(".");
-            files_url.truncate(index);
-            files_url.append(".lrc");
-            QFile file(files_url);
-            lyric_time.clear();
-            lyric_text.clear();
-            m_popupWidget->show_lyric->setText("");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("");
-            m_pluginWidget->lyric_main_2->setText("");
-            if (file.open(QIODevice::ReadOnly|QIODevice::Text))
-            {
-                ifstream load_data;
-                load_data.open(files_url.toStdString(),ios::in);
-                string s;
-                QRegularExpression regularExpression("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?");
-                while(getline(load_data,s))
-                {
-                    int index = 0;
-                    QRegularExpressionMatch match;
-                    match = regularExpression.match(QString::fromStdString(s),index);
-                    if(match.hasMatch())
-                    {
-                        int totalTime = match.captured(1).toInt() * 60000 + match.captured(2).toInt() * 1000;
-                        QString currentText =QString::fromStdString(match.captured(4).toStdString());
-                        lyric_text.push_back(currentText);
-                        lyric_time.push_back(totalTime);
-                    }
-                }
-            }
-            else
-            {
-                m_popupWidget->show_lyric->setText("无歌词");
-                m_popupWidget->show_lyric_next->setText("");
-                m_pluginWidget->lyric_main_1->setText("无歌词");
-                m_pluginWidget->lyric_main_2->setText("");
-            }
-        }
-        }
-        case QMediaPlayer::PausedState:
-        {
-            ;//L'Internationale Sera le genre humain.
-        }
-        }
-    });
+    font = QApplication::font();
+    lyric_font = QApplication::font();
 }
 ShowKeyPlugin::~ShowKeyPlugin()
 {
-    disable_plugin();
     update_timer->stop();
-    to_find_lyric->stop();
     to_do_timer->stop();
-    if (m_pluginWidget) m_pluginWidget->deleteLater();
-    if (m_tipsWidget) m_tipsWidget->deleteLater();
-    if (m_popupWidget) m_popupWidget->deleteLater();
+    
+    if (play_main)
+    {
+        play_main->disconnect(this);
+        play_main->stop();
+        play_main->detachLoader();
+        delete play_main;
+        play_main = nullptr;
+    }
+    if (m_tryPlayer)
+    {
+        m_tryPlayer->disconnect(this);
+        m_tryPlayer->stop();
+        m_tryPlayer->detachLoader();
+        delete m_tryPlayer;
+        m_tryPlayer = nullptr;
+    }
+    
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+    }
+    if (m_pluginWidget)
+    {
+        delete m_pluginWidget;
+        m_pluginWidget = nullptr;
+    }
+    if (m_tipsWidget)
+    {
+        delete m_tipsWidget;
+        m_tipsWidget = nullptr;
+    }
+    if (m_popupWidget)
+    {
+        delete m_popupWidget;
+        m_popupWidget = nullptr;
+    }
 }
 const QString ShowKeyPlugin::pluginName() const
 {
@@ -237,7 +79,7 @@ const QString ShowKeyPlugin::pluginName() const
 }
 const QString ShowKeyPlugin::pluginDisplayName() const
 {
-    return QString("Music island");
+    return QStringLiteral("Music island");
 }
 void ShowKeyPlugin::init(PluginProxyInterface *proxyInter)
 {
@@ -245,21 +87,161 @@ void ShowKeyPlugin::init(PluginProxyInterface *proxyInter)
     m_pluginWidget = new InformationWidget;
     m_tipsWidget = new QLabel;
     m_popupWidget = new InformationPopup;
-    connect(m_pluginWidget, &InformationWidget::save, this, [=]{this->save();});
-    connect(m_pluginWidget, &InformationWidget::load, this, [=]{this->load();});
-    connect(m_pluginWidget, &InformationWidget::color_setting, this, [=]{this->color_setting();});
-    connect(m_pluginWidget, &InformationWidget::font_setting, this, [=]{this->font_setting();});
+    play_main = new MusicPlayer(this);
+    m_tryPlayer = new MusicPlayer(this);
+    connectMusicPlayerSignals();
+    connectUiSignals();
     if (!pluginIsDisable())
     {
-        if (m_proxyInter) m_proxyInter->itemAdded(this, pluginName());
+        if (m_proxyInter)
+        {
+            m_proxyInter->itemAdded(this, pluginName());
+        }
     }
     load();
-    find_lyric_timer();
+    QTimer::singleShot(0, this, [this]()
+    {
+        if (!m_loaderAttached)
+        {
+            loadLoaderPathsFromSettings();
+            Multimedia_Loader_Interface *mm = Multimedia_Loader::instance();
+            play_main->attachLoader(mm);
+            if (m_tryPlayer)
+            {
+                m_tryPlayer->attachLoader(mm);
+            }
+            m_loaderAttached = true;
+        }
+        if (!m_netLoader)
+        {
+            m_netLoader = QNetwork_Loader::instance();
+        }
+        if (!m_dbusLoader)
+        {
+            m_dbusLoader = QDbus_Loader::instance();
+            m_dbusEnabled = m_dbusLoader->isLoaded();
+        }
+        if (m_pluginWidget && m_pluginWidget->getting_music_widget)
+        {
+            m_pluginWidget->getting_music_widget->attachLoaders(m_netLoader, m_tryPlayer);
+        }
+        applyLoadedData();
+    });
+    update_timer->setInterval(100);
+    connect(update_timer, &QTimer::timeout, this, &ShowKeyPlugin::timer_update);
+    update_timer->start();
+    connect(to_do_timer, &QTimer::timeout, this, &ShowKeyPlugin::timer_to_do);
+}
+void ShowKeyPlugin::init_V_0_0_3(const QStringList &loaderNames,
+                                  const P_Sender *seek_loader_sender,
+                                  const P_Sender *recive_loader_sender)
+{
+    Q_UNUSED(loaderNames);
+    if (!seek_loader_sender || !recive_loader_sender)
+    {
+        return;
+    }
+    auto request = [&](const QString &name) -> void *
+    {
+        void *result = nullptr;
+        auto conn = QObject::connect(
+            const_cast<P_Sender *>(recive_loader_sender),
+            &P_Sender::sig_Send_Ptr,
+            this,
+            [&result](void *p)
+            {
+                result = p;
+            },
+            Qt::DirectConnection);
+        const_cast<P_Sender *>(seek_loader_sender)->Send_Data(name);
+        QObject::disconnect(conn);
+        return result;
+    };
+    auto *mm = static_cast<Multimedia_Loader_Interface *>(request(QStringLiteral("Multimedia_Loader")));
+    auto *net = static_cast<QNetwork_Loader_Interface *>(request(QStringLiteral("QNetwork_Loader")));
+    auto *db = static_cast<QDbus_Loader_Interface *>(request(QStringLiteral("Dbus_Loader")));
+    Multimedia_Loader_Interface *useMm = mm ? mm : Multimedia_Loader::instance();
+    if (play_main)
+    {
+        play_main->attachLoader(useMm);
+    }
+    if (m_tryPlayer)
+    {
+        m_tryPlayer->attachLoader(useMm);
+    }
+    m_hostNetwork = net;
+    m_netLoader = net ? net : QNetwork_Loader::instance();
+    m_hostDbus = db;
+    m_dbusLoader = db ? db : QDbus_Loader::instance();
+    m_dbusEnabled = m_dbusLoader->isLoaded();
+    if (m_pluginWidget && m_pluginWidget->getting_music_widget)
+    {
+        m_pluginWidget->getting_music_widget->attachLoaders(m_netLoader, m_tryPlayer);
+    }
+    m_loaderAttached = true;
+}
+void ShowKeyPlugin::Trans_Update()
+{
+    Trans_Sender::Trans_All();
+}
+void ShowKeyPlugin::call_plugin_save()
+{
+    if (!m_pluginWidget || !m_popupWidget)
+    {
+        return;
+    }
+    save();
+}
+void ShowKeyPlugin::easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name)
+{
+    Q_UNUSED(Easy_Desktop_Version);
+    Q_UNUSED(AKA_name);
 }
 QWidget *ShowKeyPlugin::itemWidget(const QString &itemKey)
 {
     Q_UNUSED(itemKey);
     return m_pluginWidget;
+}
+QWidget *ShowKeyPlugin::itemTipsWidget(const QString &itemKey)
+{
+    Q_UNUSED(itemKey);
+    if (!m_pluginWidget || !m_popupWidget || !m_tipsWidget)
+    {
+        return m_tipsWidget;
+    }
+    if (!m_pluginWidget->already_start)
+    {
+        m_tipsWidget->setText(QStringLiteral("music island"));
+    }
+    else
+    {
+        m_tipsWidget->setText(QStringLiteral("正在播放:") + m_popupWidget->now_music_name);
+    }
+    return m_tipsWidget;
+}
+QWidget *ShowKeyPlugin::itemPopupApplet(const QString &itemKey)
+{
+    Q_UNUSED(itemKey);
+    if (!m_pluginWidget || !m_popupWidget)
+    {
+        return nullptr;
+    }
+    if (!m_pluginWidget->can_popup)
+    {
+        if (m_update_sender)
+        {
+            m_update_sender->Send();
+        }
+        return nullptr;
+    }
+    m_popupWidget->size_x_this = 675;
+    m_popupWidget->setMinimumSize(675, 350);
+    m_popupWidget->resize(675, 350);
+    if (m_update_sender)
+    {
+        m_update_sender->Send();
+    }
+    return m_popupWidget;
 }
 bool ShowKeyPlugin::pluginIsAllowDisable()
 {
@@ -271,24 +253,32 @@ bool ShowKeyPlugin::pluginIsDisable()
     {
         return m_proxyInter->getValue(this, "disabled", false).toBool();
     }
-    else
-    {
-        disable_plugin();
-        return true;
-    }
+    return false;
 }
 void ShowKeyPlugin::pluginStateSwitched()
 {
     const bool disabledNew = !pluginIsDisable();
-    if (disabledNew) disable_plugin();
-    if (m_proxyInter) m_proxyInter->saveValue(this, "disabled", disabledNew);
     if (disabledNew)
     {
-        if (m_proxyInter) m_proxyInter->itemRemoved(this, pluginName());
+        disable_plugin();
+    }
+    if (m_proxyInter)
+    {
+        m_proxyInter->saveValue(this, "disabled", disabledNew);
+    }
+    if (disabledNew)
+    {
+        if (m_proxyInter)
+        {
+            m_proxyInter->itemRemoved(this, pluginName());
+        }
     }
     else
     {
-        if (m_proxyInter) m_proxyInter->itemAdded(this, pluginName());
+        if (m_proxyInter)
+        {
+            m_proxyInter->itemAdded(this, pluginName());
+        }
     }
 }
 bool ShowKeyPlugin::pluginIsAllowUnload()
@@ -297,75 +287,82 @@ bool ShowKeyPlugin::pluginIsAllowUnload()
 }
 void ShowKeyPlugin::pluginUnload()
 {
-    this->ShowKeyPlugin::~ShowKeyPlugin();
+    disable_plugin();
+    update_timer->stop();
+    to_do_timer->stop();
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+    }
+    // 断开外界指针，防止宿主后续调用
+    if (m_pluginWidget) m_pluginWidget->menu_sender = nullptr;
+    if (m_popupWidget) m_popupWidget->menu_sender = nullptr;
+    if (m_update_sender) m_update_sender = nullptr;
 }
 void ShowKeyPlugin::pluginGetCarrierQMenu(Carrier_Type carrier_type, QMenu *menu, P_Sender * const action_sender)
 {
     if (carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Item)
     {
-        m_pluginWidget->set_carrier_menu(menu, action_sender);
+        if (m_pluginWidget)
+        {
+            m_pluginWidget->set_carrier_menu(menu, action_sender);
+        }
     }
     else if (carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Popup)
     {
-        m_popupWidget->set_carrier_menu(menu, action_sender);
+        if (m_popupWidget)
+        {
+            m_popupWidget->set_carrier_menu(menu, action_sender);
+        }
     }
 }
-QSize ShowKeyPlugin::pluginSetWidgetSize(PluginsItemInterface::Carrier_Type carrier_type, bool *isValid)
+QSize ShowKeyPlugin::pluginSetWidgetSize(Carrier_Type carrier_type, bool *isValid)
 {
     switch (carrier_type)
     {
-    case PluginsItemInterface::Carrier_Type::Unknown:
-    {
-        *isValid = false;
-        return QSize();
-    }
-    case PluginsItemInterface::Carrier_Type::Plugin_Item:
-    {
-        *isValid = true;
-        return QSize();
-    }
-    case PluginsItemInterface::Carrier_Type::Plugin_Tips:
-    {
-        *isValid = true;
-        return QSize();
-    }
-    case PluginsItemInterface::Carrier_Type::Plugin_Popup:
-    {
-        *isValid = true;
-        if (m_pluginWidget->play_files_simple.empty())
+        case PluginsItemInterface::Carrier_Type::Unknown:
         {
-            m_popupWidget->size_x_this = 200;
+            *isValid = false;
+            return QSize();
         }
-        else
+        case PluginsItemInterface::Carrier_Type::Plugin_Item:
         {
-            m_popupWidget->size_x_this = 500;
+            *isValid = true;
+            return QSize();
         }
-        if (m_popupWidget->size_x_this == 200)
+        case PluginsItemInterface::Carrier_Type::Plugin_Tips:
         {
-            return QSize(200,180);
+            *isValid = true;
+            return QSize();
         }
-        else
+        case PluginsItemInterface::Carrier_Type::Plugin_Popup:
         {
-            return QSize(500, 210);
+            *isValid = true;
+            return QSize(675, 350);
         }
     }
-    }
+    *isValid = false;
+    return QSize();
 }
-void ShowKeyPlugin::pluginGetIsMouseInPluginCarrier(PluginsItemInterface::Carrier_Type carrier_type, bool result)
+void ShowKeyPlugin::pluginGetIsMouseInPluginCarrier(Carrier_Type carrier_type, bool result)
 {
     if (carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Item)
     {
-        m_pluginWidget->getIsMouseInPluginCarrier(result);
+        if (m_pluginWidget)
+        {
+            m_pluginWidget->getIsMouseInPluginCarrier(result);
+        }
     }
 }
 void ShowKeyPlugin::pluginGetSender(P_Sender * const update_sender, P_Sender * const send_data_sender)
 {
+    Q_UNUSED(send_data_sender);
     m_update_sender = update_sender;
-    (void) send_data_sender;
 }
-bool ShowKeyPlugin::pluginSetShowCarrierCloseButton(PluginsItemInterface::Carrier_Type carrier_type, bool *isValid)
+bool ShowKeyPlugin::pluginSetShowCarrierCloseButton(Carrier_Type carrier_type, bool *isValid)
 {
-    if (carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Tips || carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Popup)
+    if (carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Tips
+        || carrier_type == PluginsItemInterface::Carrier_Type::Plugin_Popup)
     {
         *isValid = true;
     }
@@ -375,1381 +372,1099 @@ bool ShowKeyPlugin::pluginSetShowCarrierCloseButton(PluginsItemInterface::Carrie
     }
     return false;
 }
-QWidget *ShowKeyPlugin::itemTipsWidget(const QString &itemKey)
+void ShowKeyPlugin::connectMusicPlayerSignals()
 {
-    Q_UNUSED(itemKey);
-    if (m_pluginWidget->already_start==false)
-    {
-        m_tipsWidget->setText("music island");
-    }
-    else
-    {
-        m_tipsWidget->setText("正在播放:"+m_popupWidget->now_music_name);
-    }
-    return m_tipsWidget;
+    connect(play_main, &MusicPlayer::positionChanged, this, &ShowKeyPlugin::onPositionChanged);
+    connect(play_main, &MusicPlayer::stateChanged, this, &ShowKeyPlugin::onStateChanged);
+    connect(play_main, &MusicPlayer::errorOccurred, this, &ShowKeyPlugin::onPlayerError);
+    connect(m_tryPlayer, &MusicPlayer::errorOccurred, this, &ShowKeyPlugin::onPlayerError);
 }
-QWidget *ShowKeyPlugin::itemPopupApplet(const QString &itemKey)
+void ShowKeyPlugin::connectUiSignals()
 {
-    Q_UNUSED(itemKey);
-    if (m_pluginWidget->can_popup)
+    connect(m_pluginWidget, &InformationWidget::backClicked, this, &ShowKeyPlugin::onBackClicked);
+    connect(m_pluginWidget, &InformationWidget::nextClicked, this, &ShowKeyPlugin::onNextClicked);
+    connect(m_pluginWidget, &InformationWidget::playPauseClicked, this, &ShowKeyPlugin::onPlayPauseClicked);
+    connect(m_pluginWidget, &InformationWidget::layoutChanged, this, &ShowKeyPlugin::onLayoutChanged);
+    connect(m_pluginWidget, &InformationWidget::playlistChanged, this, &ShowKeyPlugin::onPlaylistChanged);
+    connect(m_pluginWidget, &InformationWidget::save, this, [this]() { save(); });
+    connect(m_pluginWidget, &InformationWidget::load, this, [this]() { load(); });
+    connect(m_pluginWidget, &InformationWidget::font_setting, this, [this]() { font_setting(); });
+    connect(m_pluginWidget, &InformationWidget::color_setting, this, [this]() { color_setting(); });
+    connect(m_popupWidget, &InformationPopup::seekRequested, this, &ShowKeyPlugin::onSeekRequested);
+    connect(m_popupWidget, &InformationPopup::volumeChanged, this, &ShowKeyPlugin::onVolumeChanged);
+    connect(m_popupWidget, &InformationPopup::speedChanged, this, &ShowKeyPlugin::onSpeedChanged);
+    connect(m_popupWidget, &InformationPopup::pitchChanged, this, &ShowKeyPlugin::onPitchChanged);
+    connect(m_popupWidget, &InformationPopup::searchRequested, this, &ShowKeyPlugin::onSearchRequested);
+    connect(m_popupWidget, &InformationPopup::trackDoubleClicked, this, &ShowKeyPlugin::onTrackDoubleClicked);
+    connect(m_popupWidget, &InformationPopup::cleanAllRequested, this, &ShowKeyPlugin::onCleanAllRequested);
+    connect(m_popupWidget, &InformationPopup::removeTrackRequested, this, &ShowKeyPlugin::onRemoveTrackRequested);
+    connect(m_popupWidget, &InformationPopup::deleteFileRequested, this, &ShowKeyPlugin::onDeleteFileRequested);
+    connect(m_popupWidget, &InformationPopup::moveUpRequested, this, &ShowKeyPlugin::onMoveUpRequested);
+    connect(m_popupWidget, &InformationPopup::moveDownRequested, this, &ShowKeyPlugin::onMoveDownRequested);
+    connect(m_popupWidget, &InformationPopup::waitToDoRequested, this, &ShowKeyPlugin::onWaitToDoRequested);
+    connect(m_popupWidget, &InformationPopup::lyricModeChanged, this, &ShowKeyPlugin::onLyricModeChanged);
+    connect(m_popupWidget, &InformationPopup::setLyricFontRequested, this, &ShowKeyPlugin::onSetLyricFontRequested);
+    connect(m_popupWidget, &InformationPopup::setBackColorRequested, this, &ShowKeyPlugin::onSetBackColorRequested);
+    connect(m_popupWidget, &InformationPopup::getLyricRequested, this, &ShowKeyPlugin::onGetLyricRequested);
+    connect(m_pluginWidget->getting_music_widget, &InformationGetmusic::musicDownloaded, this, [this](const QString &filePath, const QString &fileName)
     {
-        if (m_pluginWidget->play_files_simple.empty())
-        {
-            m_popupWidget->size_x_this = 200;
-        }
-        else
-        {
-            m_popupWidget->size_x_this = 500;
-        }
-        if (m_popupWidget->size_x_this==200)
-        {
-            m_popupWidget->setMinimumSize(200, 180);
-            m_popupWidget->resize(200,180);
-        }
-        else
-        {
-            m_popupWidget->setMinimumSize(500, 210);
-            m_popupWidget->resize(500,210);
-        }
-        if (m_update_sender)
-        {
-            m_update_sender->Send();
-        }
-        return m_popupWidget;
-    }
-    else
+        m_pluginWidget->play_files.append(filePath);
+        m_pluginWidget->play_files_simple.append(fileName + ".mp3");
+        rebuildPlaylistModel();
+        resizeCarrier();
+    });
+
+    connect(m_popupWidget, &InformationPopup::loaderSettingRequested, this, [this]()
     {
-        if (m_update_sender)
+        if (play_main->isHosted())
         {
-            m_update_sender->Send();
+            QMessageBox::information(nullptr, tr("提示"),
+                tr("当前由 Easy_Desktop 提供 loader，\n请在 Easy_Desktop 的\"高级设置\"中修改。"));
+            return;
         }
-        return nullptr;
-    }
+        MusicIsland_Loader_Dialog::showDialog(nullptr);
+    });
 }
 void ShowKeyPlugin::timer_update()
 {
-    if (m_pluginWidget->change_pos)
+    if (lyric_time.isEmpty())
     {
-        m_pluginWidget->change_pos=false;
-        m_proxyInter->itemRemoved(this, pluginName());
-        m_proxyInter->itemAdded(this, pluginName());
-        m_popupWidget->show_music->setStyleSheet(QString("QListView{background:rgba(0,0,0,0);color:%1}"
-                                                         "QListView::item:hover{background:rgba(255,255,255,100);border-left:3px solid rgb(0,85,255);color:%1}"
-                                                         "QListView::item:selected{background:rgba(0,170,255,255);color:rgb(255,255,255)}").arg(color.name()));
-    }
-    if (pluginIsDisable())
-    {
-        disable_plugin();
         return;
     }
-    if ((abs(number_help))==100)
+    qint64 pos = play_main->position();
+    while (lyricsID + 1 < lyric_time.size() && pos >= lyric_time[lyricsID + 1])
     {
-        play_main->setVolume(m_popupWidget->set_volume_main->value());
+        ++lyricsID;
     }
-    else
-    {
-        play_main->setVolume(abs(number_help));
-    }
-    if ((abs(number_help))<100)
-    {
-        number_help-=5;
-    }
-    if (number_help==0)
-    {
-        play_main->pause();
-        number_help=-100;
-    }
-    play_main->setPlaybackRate(qreal(float(m_popupWidget->set_music_speed_main->value())/100));
-    if (m_pluginWidget->can_clone)
-    {
-        m_pluginWidget->can_clone=false;
-        not_do_anything=true;
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        if (!m_pluginWidget->already_start&&m_pluginWidget->play_files.size()<=1)
-        {
-            QModelIndex index=m_popupWidget->listmodel->index(0);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-        }
-        else
-        {
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-        if(play_main->position()==0&&!m_pluginWidget->already_start && m_pluginWidget->play_files.size() != 0)
-        {
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-            }
-        lyricsID=0;
-        QString files_url=m_pluginWidget->play_files[m_popupWidget->now_playing];
-        int index;
-        index=files_url.lastIndexOf(".");
-        files_url.truncate(index);
-        files_url.append(".lrc");
-        QFile file(files_url);
-        lyric_time.clear();
-        lyric_text.clear();
-        if (file.open(QIODevice::ReadOnly|QIODevice::Text))
-        {
-            ifstream load_data;
-            load_data.open(files_url.toStdString(),ios::in);
-            string s;
-            QRegularExpression regularExpression("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?");
-            while(getline(load_data,s))
-            {
-                int index = 0;
-                QRegularExpressionMatch match;
-                match = regularExpression.match(QString::fromStdString(s),index);
-                if(match.hasMatch())
-                {
-                    int totalTime = match.captured(1).toInt() * 60000 + match.captured(2).toInt() * 1000;
-                    QString currentText =QString::fromStdString(match.captured(4).toStdString());
-                    lyric_text.push_back(currentText);
-                    lyric_time.push_back(totalTime);
-                }
-            }
-        }
-        else
-        {
-            m_popupWidget->show_lyric->setText("无歌词");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("无歌词");
-            m_pluginWidget->lyric_main_2->setText("");
-        }
-        }
-    }
-    if (m_pluginWidget->play_files_simple.empty())
-    {
-        if (m_popupWidget->size_x_this != 200)
-        {
-            m_popupWidget->size_x_this = 200;
-            if (m_update_sender)
-            {
-                m_update_sender->Send();
-            }
-        }
-    }
-    else
-    {
-        if (m_popupWidget->size_x_this != 500)
-        {
-            m_popupWidget->size_x_this = 500;
-            if (m_update_sender)
-            {
-                m_update_sender->Send();
-            }
-        }
-    }
-    if ((m_pluginWidget->back_music)and(m_popupWidget->now_music_name!=nullptr))
-    {
-        m_pluginWidget->back_music=false;
-        if (m_popupWidget->now_playing==0)
-        {
-            not_do_anything=true;
-            QModelIndex index=m_popupWidget->listmodel->index(m_pluginWidget->play_files_simple.size()-1);
-            m_popupWidget->now_playing=m_pluginWidget->play_files_simple.size()-1;
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            change_change=true;
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-            if (m_pluginWidget->already_start)
-            {
-                number_help=-5;
-                play_main->play();
-            }
-            else
-            {
-                number_help=95;
-            }
-        }
-        else
-        {
-            not_do_anything=true;
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing-1);
-            m_popupWidget->now_playing--;
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-            if (m_pluginWidget->already_start)
-            {
-                number_help=-5;
-                play_main->play();
-            }
-            else
-            {
-                number_help=95;
-            }
-        }
-    }
-    if (m_pluginWidget->next_music && m_popupWidget->now_music_name!=nullptr)
-    {
-        m_pluginWidget->next_music=false;
-        if (m_popupWidget->now_playing==m_pluginWidget->play_files_simple.size()-1)
-        {
-            not_do_anything=true;
-            QModelIndex index=m_popupWidget->listmodel->index(0);
-            m_popupWidget->now_playing=0;
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            change_change=true;
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-            if (m_pluginWidget->already_start)
-            {
-                number_help=-5;
-                play_main->play();
-            }
-            else
-            {
-                number_help=95;
-            }
-        }
-        else
-        {
-            not_do_anything=true;
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing+1);
-            m_popupWidget->now_playing++;
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-            if (m_pluginWidget->already_start)
-            {
-                number_help=-5;
-                play_main->play();
-            }
-            else
-            { 
-                number_help=95;
-            }
-        }
-    }
-    if (m_pluginWidget->already_start_this)
-    {
-        m_pluginWidget->already_start_this=false;
-        if (m_pluginWidget->already_start)
-        {
-            number_help=-5;
-            play_main->play();
-        }
-        else
-        {
-            number_help=95;
-        }
-    }
-    if (m_popupWidget->change)
-    {
-        m_popupWidget->change=false;
-        not_do_anything=true;
-        m_popupWidget->now_playing = m_popupWidget->show_music->currentIndex().row();
-        change_change=true;
-        if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-        {
-            m_popupWidget->now_playing = 0;
-            if (m_pluginWidget->play_files.size() == 0)
-            {
-                play_main->setMedia(nullptr);
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-        }
-        else
-        {
-            play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-        }
-        m_pluginWidget->already_start=true;
-        number_help=-5;
-        play_main->play();
-    }
-    if (m_popupWidget->clean_all)
-    {
-        out_thing=true;
-        m_popupWidget->clean_all=false;
-        m_pluginWidget->already_start=false;
-        m_popupWidget->now_music_name=nullptr;
-        not_do_anything=true;
-        play_main->stop();
-        m_popupWidget->now_playing=0;
-        m_pluginWidget->play_files_simple.clear();
-        m_pluginWidget->play_files.clear();
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        lyric_text.clear();
-        lyric_time.clear();
-        m_popupWidget->show_lyric->setText("");
-        m_popupWidget->show_lyric_next->setText("");
-        m_pluginWidget->lyric_main_1->setText("");
-        m_pluginWidget->lyric_main_2->setText("");
-    }
-    if (m_popupWidget->out_this)
-    {
-        m_popupWidget->out_this=false;
-        if (m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-        if (m_pluginWidget->play_files_simple.size()==1)
-        {
-            out_thing=true;
-            m_popupWidget->clean_all=false;
-            m_pluginWidget->already_start=false;
-            m_popupWidget->now_music_name=nullptr;
-            not_do_anything=true;
-            play_main->stop();
-            m_popupWidget->now_playing=0;
-            m_pluginWidget->play_files_simple.clear();
-            m_pluginWidget->play_files.clear();
-            m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-            m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-            m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-            m_popupWidget->show_music->setSpacing(0);
-            lyric_text.clear();
-            lyric_time.clear();
-            m_popupWidget->show_lyric->setText("");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("");
-            m_pluginWidget->lyric_main_2->setText("");
-        }
-        else
-        {
-            not_do_anything=true;
-            int row=m_popupWidget->show_music->currentIndex().row();
-            m_pluginWidget->play_files.removeAt(row);
-            m_pluginWidget->play_files_simple.removeAt(row);
-            if (row==m_popupWidget->now_playing)
-            {
-                if (m_popupWidget->now_playing==m_pluginWidget->play_files.size())
-                {
-                    m_popupWidget->now_playing--;
-                }
-                if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-                {
-                    m_popupWidget->now_playing = 0;
-                    if (m_pluginWidget->play_files.size() == 0)
-                    {
-                        play_main->setMedia(nullptr);
-                    }
-                    else
-                    {
-                        play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                    }
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-                if (m_pluginWidget->already_start)
-                {
-                    number_help=-5;
-                    play_main->play();
-                }
-            }
-            m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-            m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-            m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-            m_popupWidget->show_music->setSpacing(0);
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-        }
-    }
-    if (m_popupWidget->del_this)
-    {
-        m_popupWidget->del_this=false;
-        not_do_anything=true;
-        if (m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-        int row=m_popupWidget->show_music->currentIndex().row();
-        QString file_path=m_pluginWidget->play_files[row];
-        if (m_pluginWidget->play_files_simple.size()==1)
-        {
-            out_thing=true;
-            m_popupWidget->clean_all=false;
-            m_pluginWidget->already_start=false;
-            m_popupWidget->now_music_name=nullptr;
-            not_do_anything=true;
-            play_main->stop();
-            m_popupWidget->now_playing=0;
-            m_pluginWidget->play_files_simple.clear();
-            m_pluginWidget->play_files.clear();
-            m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-            m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-            m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-            m_popupWidget->show_music->setSpacing(0);
-            lyric_text.clear();
-            lyric_time.clear();
-            m_popupWidget->show_lyric->setText("");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("");
-            m_pluginWidget->lyric_main_2->setText("");
-        }
-        else
-        {
-            not_do_anything=true;
-            int row=m_popupWidget->show_music->currentIndex().row();
-            m_pluginWidget->play_files.removeAt(row);
-            m_pluginWidget->play_files_simple.removeAt(row);
-            if (row==m_popupWidget->now_playing)
-            {
-                if (m_popupWidget->now_playing==m_pluginWidget->play_files.size())
-                {
-                    m_popupWidget->now_playing--;
-                }
-                if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-                {
-                    m_popupWidget->now_playing = 0;
-                    if (m_pluginWidget->play_files.size() == 0)
-                    {
-                        play_main->setMedia(nullptr);
-                    }
-                    else
-                    {
-                        play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                    }
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-                if (m_pluginWidget->already_start)
-                {
-                    number_help=-5;
-                    play_main->play();
-                }
-            }
-            m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-            m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-            m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-            m_popupWidget->show_music->setSpacing(0);
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-        QString files_url=file_path;
-        QFile::remove(file_path);
-        int index;
-        index=files_url.lastIndexOf(".");
-        files_url.truncate(index);
-        files_url.append(".lrc");
-        QFile file(files_url);
-        if (file.open(QIODevice::ReadOnly|QIODevice::Text))
-        {
-            QMessageBox MBox;
-            MBox.setWindowTitle("是否删除歌词文件");
-            MBox.setText("是否删除歌词文件");
-            QPushButton *disagreeButton = MBox.addButton("否", QMessageBox::RejectRole);
-            QPushButton *agreeButton = MBox.addButton("是", QMessageBox::AcceptRole);
-            MBox.exec();
-            if (MBox.clickedButton() == agreeButton)
-            {
-                QFile::remove(files_url);
-            }
-            if (MBox.clickedButton() == disagreeButton)
-            {
-            }
-        }
-        }
-    }
-    if (m_popupWidget->QS_music_long_move==false)
-    {
-        if (play_main->duration()!=0)
-        {
-            m_popupWidget->set_music_time_main->setValue(int(float(play_main->position())/play_main->duration()*100));
-        }
-        else
-        {
-            m_popupWidget->set_music_time_main->setValue(0);
-        }
-    }
-    else
-    {
-        play_main->setPosition(int(float(m_popupWidget->set_music_time_main->value())/100*play_main->duration()));
-        if (m_popupWidget->set_music_time_main->value()!=0)
-        {
-            lyricsID=int(float(m_popupWidget->set_music_time_main->value())/100*lyric_time.size())-1;//what the fuck!
-        }
-        else
-        {
-            lyricsID=0;
-        }
-    }
-    if (!m_pluginWidget->on_left_mouse)
-    {
-        m_popupWidget->QS_music_long_move=false;
-    }
-    time=int(play_main->position()/1000);
-    h=time/3600;
-    m=(time-h*3600)/60;
-    s=time-h*3600-m*60;
-    m_popupWidget->setmusic_time->setText(QString("进度条\n%1:%2:%3").arg(h).arg(m).arg(s));
-    if (m_popupWidget->up_this)
-    {
-        m_popupWidget->up_this=false;
-        if (m_popupWidget->show_music->currentIndex().row()!=0&&m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-        int row = m_popupWidget->show_music->currentIndex().row();
-        if (m_popupWidget->now_playing==row)
-        {
-            m_popupWidget->now_playing--;
-        }
-        else if(m_popupWidget->now_playing==row-1)
-        {
-            m_popupWidget->now_playing++;
-        }
-        QString help_str=m_pluginWidget->play_files[row-1];
-        m_pluginWidget->play_files.replace(row-1,m_pluginWidget->play_files[row]);
-        m_pluginWidget->play_files.replace(row,help_str);
-        help_str=m_pluginWidget->play_files_simple[row-1];
-        m_pluginWidget->play_files_simple.replace(row-1,m_pluginWidget->play_files_simple[row]);
-        m_pluginWidget->play_files_simple.replace(row,help_str);
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        QModelIndex index=m_popupWidget->listmodel->index(row-1);
-        m_popupWidget->show_music->setCurrentIndex(index);
-        m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-    }
-    if (m_popupWidget->down_this)
-    {
-        m_popupWidget->down_this=false;
-        if (m_popupWidget->show_music->currentIndex().row()!=m_pluginWidget->play_files.size()-1&&m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-        int row = m_popupWidget->show_music->currentIndex().row();
-        if (m_popupWidget->now_playing==row)
-        {
-            m_popupWidget->now_playing++;
-        }
-        else if(m_popupWidget->now_playing==row+1)
-        {
-            m_popupWidget->now_playing--;
-        }
-        QString help_str=m_pluginWidget->play_files[row+1];
-        m_pluginWidget->play_files.replace(row+1,m_pluginWidget->play_files[row]);
-        m_pluginWidget->play_files.replace(row,help_str);
-        help_str=m_pluginWidget->play_files_simple[row+1];
-        m_pluginWidget->play_files_simple.replace(row+1,m_pluginWidget->play_files_simple[row]);
-        m_pluginWidget->play_files_simple.replace(row,help_str);
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        QModelIndex index=m_popupWidget->listmodel->index(row+1);
-        m_popupWidget->show_music->setCurrentIndex(index);
-        m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-    }
-    if (m_popupWidget->start_get)
-    {
-        m_popupWidget->start_get=false;
-        m_pluginWidget->getting_music_widget->s_music_name=m_popupWidget->get_music_text->text();
-        if (m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-            m_pluginWidget->getting_music_widget->find_lyric_use_name=m_pluginWidget->play_files[m_popupWidget->show_music->currentIndex().row()];
-        }
-        else
-        {
-            m_pluginWidget->getting_music_widget->find_lyric_use_name=nullptr;
-        }
-        m_pluginWidget->getting_music_widget->only_lyric->hide();
-        QNetworkRequest request;
-        request.setUrl(m_pluginWidget->getting_music_widget->get_music_main(m_pluginWidget->getting_music_widget->s_music_name,m_pluginWidget->getting_music_widget->page));
-        m_pluginWidget->getting_music_widget->manager->get(request);
-    }
-    if (!lyric_time.isEmpty())
-    {
-        if (play_main->position()>=lyric_time.at(lyricsID))
-        {
-            if (lyric_time.size()>lyricsID+1)
-            {
-                lyricsID++;
-                m_popupWidget->show_lyric->setText(lyric_text.at(lyricsID-1));
-                m_popupWidget->show_lyric_next->setText(lyric_text.at(lyricsID));
-                m_pluginWidget->lyric_main_1->setText(lyric_text.at(lyricsID-1));
-                m_pluginWidget->lyric_main_2->setText(lyric_text.at(lyricsID));
-                QDBusMessage dbus_signal1 = QDBusMessage::createSignal(
-                            "/music/island",
-                            "music.island",
-                            "lyric1");
-                QDBusMessage dbus_signal2 = QDBusMessage::createSignal(
-                            "/music/island",
-                            "music.island",
-                            "lyric2");
-                dbus_signal1 << lyric_text.at(lyricsID-1);
-                dbus_signal2 << lyric_text.at(lyricsID);
-                QDBusConnection::sessionBus().send(dbus_signal1);
-                QDBusConnection::sessionBus().send(dbus_signal2);
-            }
-            else
-            {
-                if (lyric_time.size() <= lyricsID) return;
-                m_popupWidget->show_lyric->setText(lyric_text.at(lyricsID));
-                m_popupWidget->show_lyric_next->setText("");
-                m_pluginWidget->lyric_main_1->setText(lyric_text.at(lyricsID));
-                m_pluginWidget->lyric_main_2->setText("");
-                QDBusMessage dbus_signal1 = QDBusMessage::createSignal(
-                            "/music/island",
-                            "music.island",
-                            "lyric1");
-                dbus_signal1 << lyric_text.at(lyricsID);
-                QDBusConnection::sessionBus().send(dbus_signal1);
-            }
-        }
-    }
-    else
-    {
-        if (m_pluginWidget->play_files.isEmpty())
-        {
-            m_popupWidget->show_lyric->setText("");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("");
-            m_pluginWidget->lyric_main_2->setText("");
-        }
-        else
-        {
-            m_popupWidget->show_lyric->setText("无歌词");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("无歌词");
-            m_pluginWidget->lyric_main_2->setText("");
-        }
-    }
-    if (m_popupWidget->set_lyric_font)
-    {
-        m_popupWidget->set_lyric_font=false;
-        bool ok;
-        QFont now_font=m_pluginWidget->font();
-        lyric_font=QFontDialog::getFont(&ok,now_font,nullptr);
-        if (ok)
-        {
-            m_pluginWidget->lyric_main_1->setFont(lyric_font);
-            m_pluginWidget->lyric_main_2->setFont(lyric_font);
-        }
-        lyric_color=QColorDialog::getColor();
-        m_pluginWidget->lyric_main_1->setStyleSheet(QString("color:%1").arg(lyric_color.name()));
-        m_pluginWidget->lyric_main_2->setStyleSheet(QString("color:%1").arg(lyric_color.name()));
-    }
-    if (m_popupWidget->the_way_of_lyric==1)
-    {
-        m_pluginWidget->lyric_show->resize(700,90);
-        m_pluginWidget->lyric_show->lyric_can_move=true;
-    }
-    if (m_popupWidget->the_way_of_lyric==2)
-    {
-        m_pluginWidget->lyric_show->resize(0,0);
-    }
-    if (m_popupWidget->the_way_of_lyric==3)
-    {
-        m_pluginWidget->lyric_show->resize(700,90);
-        m_pluginWidget->lyric_show->lyric_can_move=false;
-    }
-    time=int(play_main->position()/1000);
-    h=time/3600;
-    m=(time-h*3600)/60;
-    s=time-h*3600-m*60;
-    time_all=int(play_main->duration()/1000);
-    time_h=time_all/3600;
-    time_m=(time_all-time_h*3600)/60;
-    time_s=time_all-time_h*3600-time_m*60;
-    m_pluginWidget->show_name->setText("正在播放:"+m_popupWidget->now_music_name+"\n"+QString("%1:%2:%3/%4:%5:%6").arg(h).arg(m).arg(s).arg(time_h).arg(time_m).arg(time_s));
-    if (m_popupWidget->set_back_color)
-    {
-        m_popupWidget->set_back_color=false;
-        back_color=QColorDialog::getColor();
-        int alpha_color=QInputDialog::getInt(nullptr,"透明度Alpha(0~255)","透明度Alpha(0~255)");
-        if (alpha_color>=0&&alpha_color<=255)
-        {
-            back_color.setAlpha(alpha_color);
-        }
-        else
-        {
-            back_color.setAlpha(255);
-        }
-        m_pluginWidget->lyric_show->only_look->setStyleSheet(QString("background:rgba(%1,%2,%3,%4)").arg(back_color.red()).arg(back_color.green()).arg(back_color.blue()).arg(back_color.alpha()));
-    }
-    m_popupWidget->show_music->setStyleSheet(QString("QListView{background:rgba(0,0,0,0);color:%1}"
-                                                     "QListView::item:hover{background:rgba(255,255,255,100);border-left:3px solid rgb(0,85,255);color:%1}"
-                                                     "QListView::item:selected{background:rgba(0,170,255,255);color:rgb(255,255,255)}").arg(color.name()));
-    if ((m_pluginWidget->getting_music_widget->can_get_music_to_list)and(m_pluginWidget->getting_music_widget->doing_getting==false))
-    {
-        m_pluginWidget->getting_music_widget->can_get_music_to_list=false;
-        m_pluginWidget->play_files_simple.append(m_pluginWidget->getting_music_widget->launch_file_name+".mp3");
-        m_pluginWidget->play_files.append(m_pluginWidget->getting_music_widget->launch_file_name_all);
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        if (m_popupWidget->show_music->currentIndex().row()==-1 && !m_pluginWidget->already_start&&m_pluginWidget->play_files.size()==1)
-        {
-            QModelIndex index=m_popupWidget->listmodel->index(0);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-            if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-            {
-                m_popupWidget->now_playing = 0;
-                if (m_pluginWidget->play_files.size() == 0)
-                {
-                    play_main->setMedia(nullptr);
-                }
-                else
-                {
-                    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-                }
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-        }
-        else
-        {
-            QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing);
-            m_popupWidget->show_music->setCurrentIndex(index);
-            m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        }
-    }
-    if(!m_pluginWidget->getting_music_widget->doing_getting)
-    {
-        find_lyric_timer();
-    }
-    if (m_popupWidget->can_wait_to_do)
-    {
-        m_popupWidget->can_wait_to_do=false;
-        if(m_popupWidget->wait_to_way==0)
-        {
-            to_do_timer->stop();
-        }
-        if (m_popupWidget->wait_to_way>0&&m_popupWidget->wait_to_way<=3&&m_popupWidget->wait_time>0)
-        {
-            to_do_timer->setInterval(m_popupWidget->wait_time);
-            to_do_timer->start();
-        }
-    }
-    if (m_popupWidget->to_get_lyric)
-    {
-        m_popupWidget->to_get_lyric=false;
-        if (m_popupWidget->show_music->currentIndex().row()!=-1)
-        {
-            m_pluginWidget->getting_music_widget->s_music_name=m_pluginWidget->play_files_simple[m_popupWidget->show_music->currentIndex().row()];
-            m_pluginWidget->getting_music_widget->find_lyric_use_name=m_pluginWidget->play_files[m_popupWidget->show_music->currentIndex().row()];
-            m_pluginWidget->getting_music_widget->only_lyric->show();
-            QNetworkRequest request;
-            request.setUrl(m_pluginWidget->getting_music_widget->get_music_main(m_pluginWidget->getting_music_widget->s_music_name,m_pluginWidget->getting_music_widget->page));
-            m_pluginWidget->getting_music_widget->manager->get(request);
-        }
-        else
-        {
-            m_pluginWidget->getting_music_widget->find_lyric_use_name=nullptr;
-        }
-    }
+    m_popupWidget->show_lyric->setText(lyric_text.at(lyricsID));
+    m_popupWidget->show_lyric_next->setText(lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
+    m_pluginWidget->lyric_main_1->setText(lyric_text.at(lyricsID));
+    m_pluginWidget->lyric_main_2->setText(lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
+    broadcastLyric(lyric_text.at(lyricsID), lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
 }
 void ShowKeyPlugin::timer_to_do()
 {
-    if (m_popupWidget->wait_to_way==1)
+    if (m_waitWay == 1)
     {
-        not_do_anything=true;
-        m_pluginWidget->already_start=true;
-        number_help=-5;
+        m_pluginWidget->already_start = true;
+        fadeIn();
         play_main->play();
-        not_do_anything=false;
     }
-    if (m_popupWidget->wait_to_way==2)
+    else if (m_waitWay == 2)
     {
-        not_do_anything=true;
-        m_pluginWidget->already_start=false;
-        number_help=95;
-        not_do_anything=false;
+        fadeOut([this]()
+        {
+            play_main->pause();
+            m_pluginWidget->already_start = false;
+        });
     }
-    if (m_popupWidget->wait_to_way==3)
+    else if (m_waitWay == 3)
     {
-        not_do_anything=true;
-        m_pluginWidget->already_start=false;
+        m_pluginWidget->already_start = false;
         play_main->stop();
-        not_do_anything=false;
     }
     to_do_timer->stop();
 }
-void ShowKeyPlugin::find_lyric_timer()
+void ShowKeyPlugin::onPositionChanged(qint64 pos)
 {
-    if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
+    if (!m_popupWidget)
     {
-        m_popupWidget->now_playing = 0;
-        if (m_pluginWidget->play_files.size() == 0)
+        return;
+    }
+    qint64 dur = play_main->duration();
+    m_popupWidget->m_cachedPosition = pos;
+    m_popupWidget->m_cachedDuration = dur;
+    if (!m_popupWidget->m_positionChanging)
+    {
+        m_popupWidget->m_updating = true;
+        m_popupWidget->set_music_time_main->setValue(dur > 0 ? int(pos * 100 / dur) : 0);
+        m_popupWidget->m_updating = false;
+    }
+    int hh = int(pos / 3600000);
+    int mm = int((pos % 3600000) / 60000);
+    int ss = int((pos % 60000) / 1000);
+    m_popupWidget->h = hh;
+    m_popupWidget->m = mm;
+    m_popupWidget->s = ss;
+    m_popupWidget->setmusic_time->setText(tr("进度条\n%1:%2:%3").arg(hh).arg(mm).arg(ss));
+    int dh = int(dur / 3600000);
+    int dm = int((dur % 3600000) / 60000);
+    int ds = int((dur % 60000) / 1000);
+    m_pluginWidget->show_name->setText(QStringLiteral("正在播放:") + m_popupWidget->now_music_name
+        + QStringLiteral("\n") + QString("%1:%2:%3/%4:%5:%6").arg(hh).arg(mm).arg(ss).arg(dh).arg(dm).arg(ds));
+}
+void ShowKeyPlugin::onStateChanged(int state)
+{
+    if (state != MusicPlayer::PausedState || !play_main->isFinished())
+    {
+        return;
+    }
+    if (!m_pluginWidget || m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    int size = m_pluginWidget->play_files.size();
+    int cur = m_popupWidget->now_playing;
+    switch (m_popupWidget->the_way_of_playing)
+    {
+        case 1:
         {
-            return;
+            int next = (cur + 1) % size;
+            switchToTrack(next, true);
+            break;
+        }
+        case 2:
+        {
+            switchToTrack(cur, true);
+            break;
+        }
+        case 3:
+        {
+            int next = (size == 1) ? 0 : QRandomGenerator::global()->bounded(size);
+            switchToTrack(next, true);
+            break;
+        }
+        case 4:
+        {
+            double p = double(m_popupWidget->p);
+            double q = double(m_popupWidget->q == 0 ? 1 : m_popupWidget->q);
+            double n = double(m_popupWidget->n);
+            double b = double(m_popupWidget->b);
+            double val = (p / q) * std::pow(double(cur), n) + b;
+            if (std::isnan(val) || std::isinf(val))
+            {
+                val = 0;
+            }
+            int next = qBound(0, int(val), size - 1);
+            switchToTrack(next, true);
+            break;
+        }
+        default:
+        {
+            break;
         }
     }
-    if (lyric_time.isEmpty()&&!m_pluginWidget->play_files.isEmpty())
+}
+void ShowKeyPlugin::onPlayerError(const QString &msg)
+{
+    if (!m_tipsWidget)
     {
-    QString files_url=m_pluginWidget->play_files[m_popupWidget->now_playing];
-    int index;
-    index=files_url.lastIndexOf(".");
-    files_url.truncate(index);
-    files_url.append(".lrc");
-    QFile file(files_url);
-    lyric_time.clear();
-    lyric_text.clear();
-    m_popupWidget->show_lyric->setText("");
-    m_popupWidget->show_lyric_next->setText("");
-    m_pluginWidget->lyric_main_1->setText("");
-    m_pluginWidget->lyric_main_2->setText("");
-    if (file.open(QIODevice::ReadOnly|QIODevice::Text))
+        return;
+    }
+    m_tipsWidget->setText(tr("播放器不可用: %1").arg(msg));
+}
+void ShowKeyPlugin::onBackClicked()
+{
+    if (m_pluginWidget->play_files.isEmpty())
     {
-        lyricsID=0;
-        ifstream load_data;
-        load_data.open(files_url.toStdString(),ios::in);
-        string s;
-        QRegularExpression regularExpression("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?");
-        while(getline(load_data,s))
-        {
-            int index = 0;
-            QRegularExpressionMatch match;
-            match = regularExpression.match(QString::fromStdString(s),index);
-            if(match.hasMatch())
-            {
-                int totalTime = match.captured(1).toInt() * 60000 + match.captured(2).toInt() * 1000;
-                QString currentText =QString::fromStdString(match.captured(4).toStdString());
-                lyric_text.push_back(currentText);
-                lyric_time.push_back(totalTime);
-            }
-        }
+        return;
+    }
+    int idx = m_popupWidget->now_playing - 1;
+    if (idx < 0)
+    {
+        idx = m_pluginWidget->play_files.size() - 1;
+    }
+    switchToTrack(idx, m_pluginWidget->already_start);
+}
+void ShowKeyPlugin::onNextClicked()
+{
+    if (m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    int idx = m_popupWidget->now_playing + 1;
+    if (idx >= m_pluginWidget->play_files.size())
+    {
+        idx = 0;
+    }
+    switchToTrack(idx, m_pluginWidget->already_start);
+}
+void ShowKeyPlugin::onPlayPauseClicked()
+{
+    if (m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    m_pluginWidget->already_start = !m_pluginWidget->already_start;
+    if (m_pluginWidget->already_start)
+    {
+        fadeIn();
+        play_main->play();
     }
     else
     {
-        m_popupWidget->show_lyric->setText("无歌词");
-        m_popupWidget->show_lyric_next->setText("");
-        m_pluginWidget->lyric_main_1->setText("无歌词");
-        m_pluginWidget->lyric_main_2->setText("");
-    }
+        fadeOut([this]()
+        {
+            play_main->pause();
+        });
     }
 }
-void ShowKeyPlugin::load()
+void ShowKeyPlugin::onLayoutChanged()
 {
-    can_load=false;
-    system("mkdir ~/.local/lib;mkdir ~/.local/lib/music-island-c++p;touch ~/.local/lib/music-island-c++p/data.txt;touch ~/.local/lib/music-island-c++p/data2.txt");
-    m_pluginWidget->already_start=false;
-    m_popupWidget->now_music_name=nullptr;
-    not_do_anything=true;
+    if (m_proxyInter)
+    {
+        m_proxyInter->itemRemoved(this, pluginName());
+        m_proxyInter->itemAdded(this, pluginName());
+    }
+    resizeCarrier();
+}
+void ShowKeyPlugin::onPlaylistChanged()
+{
+    rebuildPlaylistModel();
+    resizeCarrier();
+}
+void ShowKeyPlugin::onSeekRequested(qint64 target_ms)
+{
+    if (target_ms < 0)
+    {
+        target_ms = 0;
+    }
+    qint64 dur = play_main->duration();
+    if (dur > 0 && target_ms > dur)
+    {
+        target_ms = dur;
+    }
+    play_main->setPosition(target_ms);
+    updateLyricsIDByPosition(target_ms);
+    onPositionChanged(target_ms);
+}
+void ShowKeyPlugin::onVolumeChanged(int v)
+{
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+        m_fading = false;
+    }
+    play_main->setVolume(v);
+}
+void ShowKeyPlugin::onSpeedChanged(int v)
+{
+    play_main->setPlaybackRate(qreal(v) / 100.0);
+}
+void ShowKeyPlugin::onPitchChanged(int v)
+{
+    play_main->setPitch(qreal(v) / 100.0);
+}
+void ShowKeyPlugin::onSearchRequested(const QString &keyword)
+{
+    if (!m_pluginWidget || !m_pluginWidget->getting_music_widget)
+    {
+        return;
+    }
+    m_pluginWidget->getting_music_widget->doing_getting = false;
+    m_pluginWidget->getting_music_widget->show();
+    m_pluginWidget->getting_music_widget->do_search(keyword);
+}
+void ShowKeyPlugin::onTrackDoubleClicked(int row)
+{
+    if (row < 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    switchToTrack(row, true);
+}
+void ShowKeyPlugin::onCleanAllRequested()
+{
     play_main->stop();
-    m_popupWidget->now_playing=0;
-    m_pluginWidget->play_files_simple.clear();
+    play_main->clearMedia();
     m_pluginWidget->play_files.clear();
+    m_pluginWidget->play_files_simple.clear();
+    m_pluginWidget->already_start = false;
+    m_popupWidget->now_playing = 0;
+    m_popupWidget->now_music_name.clear();
+    m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
+    m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
+    m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
+    lyric_text.clear();
+    lyric_time.clear();
+    lyricsID = 0;
+    m_lyricLoaded = false;
+    m_popupWidget->show_lyric->setText(QString());
+    m_popupWidget->show_lyric_next->setText(QString());
+    m_pluginWidget->lyric_main_1->setText(QString());
+    m_pluginWidget->lyric_main_2->setText(QString());
+    resizeCarrier();
+}
+void ShowKeyPlugin::onRemoveTrackRequested(int row)
+{
+    if (row < 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    bool wasCurrent = (row == m_popupWidget->now_playing);
+    m_pluginWidget->play_files.removeAt(row);
+    m_pluginWidget->play_files_simple.removeAt(row);
+    if (wasCurrent)
+    {
+        if (m_pluginWidget->play_files.isEmpty())
+        {
+            onCleanAllRequested();
+            return;
+        }
+        int newIdx = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
+        switchToTrack(newIdx, m_pluginWidget->already_start);
+    }
+    rebuildPlaylistModel();
+}
+void ShowKeyPlugin::onDeleteFileRequested(int row)
+{
+    if (row < 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    QString filePath = m_pluginWidget->play_files[row];
+    QFile::remove(filePath);
+    QString lrcPath = filePath;
+    int dotIdx = lrcPath.lastIndexOf(".");
+    if (dotIdx >= 0)
+    {
+        lrcPath.truncate(dotIdx);
+    }
+    lrcPath.append(".lrc");
+    if (QFile::exists(lrcPath))
+    {
+        QMessageBox MBox;
+        MBox.setWindowTitle(tr("是否删除歌词文件"));
+        MBox.setText(tr("是否删除歌词文件"));
+        QPushButton *noBtn = MBox.addButton(tr("否"), QMessageBox::RejectRole);
+        QPushButton *yesBtn = MBox.addButton(tr("是"), QMessageBox::AcceptRole);
+        MBox.exec();
+        if (MBox.clickedButton() == yesBtn)
+        {
+            QFile::remove(lrcPath);
+        }
+        Q_UNUSED(noBtn);
+    }
+    onRemoveTrackRequested(row);
+}
+void ShowKeyPlugin::onMoveUpRequested(int row)
+{
+    if (row <= 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    int nowPlaying = m_popupWidget->now_playing;
+    if (nowPlaying == row)
+    {
+        m_popupWidget->now_playing = row - 1;
+    }
+    else if (nowPlaying == row - 1)
+    {
+        m_popupWidget->now_playing = row;
+    }
+    m_pluginWidget->play_files.swapItemsAt(row - 1, row);
+    m_pluginWidget->play_files_simple.swapItemsAt(row - 1, row);
+    rebuildPlaylistModel();
+    m_popupWidget->show_music->setCurrentIndex(m_popupWidget->listmodel->index(row - 1));
+}
+void ShowKeyPlugin::onMoveDownRequested(int row)
+{
+    if (row < 0 || row >= m_pluginWidget->play_files.size() - 1)
+    {
+        return;
+    }
+    int nowPlaying = m_popupWidget->now_playing;
+    if (nowPlaying == row)
+    {
+        m_popupWidget->now_playing = row + 1;
+    }
+    else if (nowPlaying == row + 1)
+    {
+        m_popupWidget->now_playing = row;
+    }
+    m_pluginWidget->play_files.swapItemsAt(row, row + 1);
+    m_pluginWidget->play_files_simple.swapItemsAt(row, row + 1);
+    rebuildPlaylistModel();
+    m_popupWidget->show_music->setCurrentIndex(m_popupWidget->listmodel->index(row + 1));
+}
+void ShowKeyPlugin::onWaitToDoRequested(int way, int ms)
+{
+    if (way == 4)
+    {
+        to_do_timer->stop();
+        return;
+    }
+    m_waitWay = way;
+    if (ms <= 0)
+    {
+        return;
+    }
+    to_do_timer->setInterval(ms);
+    to_do_timer->start();
+}
+void ShowKeyPlugin::onLyricModeChanged(int mode)
+{
+    if (mode == 1)
+    {
+        m_pluginWidget->lyric_show->resize(700, 90);
+        m_pluginWidget->lyric_show->lyric_can_move = true;
+    }
+    else if (mode == 2)
+    {
+        m_pluginWidget->lyric_show->resize(0, 0);
+    }
+    else if (mode == 3)
+    {
+        m_pluginWidget->lyric_show->resize(700, 90);
+        m_pluginWidget->lyric_show->lyric_can_move = false;
+    }
+}
+void ShowKeyPlugin::onSetLyricFontRequested()
+{
+    bool ok = false;
+    QFont newFont = QFontDialog::getFont(&ok, lyric_font, nullptr);
+    if (!ok)
+    {
+        return;
+    }
+    QColor newColor = QColorDialog::getColor(lyric_color, nullptr);
+    if (!newColor.isValid())
+    {
+        return;
+    }
+    lyric_font = newFont;
+    lyric_color = newColor;
+    m_pluginWidget->lyric_main_1->setFont(lyric_font);
+    m_pluginWidget->lyric_main_2->setFont(lyric_font);
+    m_pluginWidget->lyric_main_1->setStyleSheet(QString("color:%1").arg(lyric_color.name()));
+    m_pluginWidget->lyric_main_2->setStyleSheet(QString("color:%1").arg(lyric_color.name()));
+}
+void ShowKeyPlugin::onSetBackColorRequested()
+{
+    QColor newColor = QColorDialog::getColor(back_color, nullptr);
+    if (!newColor.isValid())
+    {
+        return;
+    }
+    bool ok = false;
+    int alpha = QInputDialog::getInt(nullptr, tr("透明度Alpha(0~255)"), tr("透明度Alpha(0~255)"), newColor.alpha(), 0, 255, 1, &ok);
+    if (!ok)
+    {
+        return;
+    }
+    newColor.setAlpha(alpha);
+    back_color = newColor;
+    applyStyle();
+}
+void ShowKeyPlugin::onGetLyricRequested()
+{
+    int row = m_popupWidget->show_music->currentIndex().row();
+    if (row < 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    auto *gm = m_pluginWidget->getting_music_widget;
+    gm->s_music_name = m_pluginWidget->play_files_simple[row];
+    QString path = m_pluginWidget->play_files[row];
+    int dotIdx = path.lastIndexOf(".");
+    if (dotIdx >= 0)
+    {
+        path.truncate(dotIdx);
+    }
+    path.append(".lrc");
+    gm->m_lyricTargetPath = path;
+    gm->get_music_way = 2;
+    gm->show();
+    gm->do_search(gm->s_music_name);
+}
+void ShowKeyPlugin::onGettingMusicChanged()
+{
+}
+void ShowKeyPlugin::switchToTrack(int idx, bool autoPlay)
+{
+    if (m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    if (idx < 0 || idx >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+    m_popupWidget->now_playing = idx;
+    m_popupWidget->now_music_name = m_pluginWidget->play_files_simple[idx];
+    m_popupWidget->show_music->setCurrentIndex(m_popupWidget->listmodel->index(idx));
+    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[idx]));
+    m_pluginWidget->already_start = autoPlay;
+    if (autoPlay)
+    {
+        fadeIn();
+        play_main->play();
+    }
+    loadLyricForCurrentTrack();
+}
+void ShowKeyPlugin::loadLyricForCurrentTrack()
+{
+    lyric_time.clear();
+    lyric_text.clear();
+    lyricsID = 0;
+    m_lyricLoaded = false;
+    m_popupWidget->show_lyric->setText(QString());
+    m_popupWidget->show_lyric_next->setText(QString());
+    m_pluginWidget->lyric_main_1->setText(QString());
+    m_pluginWidget->lyric_main_2->setText(QString());
+    if (m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    int idx = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
+    QString filesUrl = m_pluginWidget->play_files[idx];
+    int dotIdx = filesUrl.lastIndexOf(".");
+    if (dotIdx >= 0)
+    {
+        filesUrl.truncate(dotIdx);
+    }
+    filesUrl.append(".lrc");
+    QFile file(filesUrl);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        m_popupWidget->show_lyric->setText(QStringLiteral("无歌词"));
+        m_pluginWidget->lyric_main_1->setText(QStringLiteral("无歌词"));
+        m_lyricLoaded = true;
+        return;
+    }
+    QRegularExpression re(QStringLiteral("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?"));
+    while (!file.atEnd())
+    {
+        QByteArray line = file.readLine();
+        QString lineStr = QString::fromUtf8(line).trimmed();
+        QRegularExpressionMatch m = re.match(lineStr);
+        if (m.hasMatch())
+        {
+            int totalTime = m.captured(1).toInt() * 60000 + m.captured(2).toInt() * 1000;
+            QString currentText = m.captured(4);
+            lyric_text.append(currentText);
+            lyric_time.append(totalTime);
+        }
+    }
+    file.close();
+    m_lyricLoaded = true;
+    if (lyric_text.isEmpty())
+    {
+        m_popupWidget->show_lyric->setText(QStringLiteral("无歌词"));
+        m_pluginWidget->lyric_main_1->setText(QStringLiteral("无歌词"));
+    }
+}
+void ShowKeyPlugin::updateLyricsIDByPosition(qint64 pos_ms)
+{
+    if (lyric_time.isEmpty())
+    {
+        lyricsID = 0;
+        return;
+    }
+    int lo = 0;
+    int hi = lyric_time.size() - 1;
+    int idx = 0;
+    while (lo <= hi)
+    {
+        int mid = (lo + hi) / 2;
+        if (lyric_time[mid] <= pos_ms)
+        {
+            idx = mid;
+            lo = mid + 1;
+        }
+        else
+        {
+            hi = mid - 1;
+        }
+    }
+    lyricsID = idx;
+}
+void ShowKeyPlugin::broadcastLyric(const QString &text1, const QString &text2)
+{
+    if (!m_dbusEnabled || !m_dbusLoader)
+    {
+        return;
+    }
+    m_dbusLoader->emitSignal(QStringLiteral("/music/island"), QStringLiteral("music.island"), QStringLiteral("lyric1"), {text1});
+    m_dbusLoader->emitSignal(QStringLiteral("/music/island"), QStringLiteral("music.island"), QStringLiteral("lyric2"), {text2});
+}
+void ShowKeyPlugin::rebuildPlaylistModel()
+{
     m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
     m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
     m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
     m_popupWidget->show_music->setSpacing(0);
-    load_time=-1;
-    string files_name=getenv("HOME")+string("/.local/lib/music-island-c++p/data.txt");
-    string files_name2=getenv("HOME")+string("/.local/lib/music-island-c++p/data2.txt");
-    ifstream load_data;
-    load_data.open(files_name,ios::in);
-    string s;
-    while(getline(load_data,s))
+    if (m_pluginWidget->play_files.isEmpty())
     {
-        load_time++;
-        if (load_time==1)
+        m_popupWidget->now_playing = 0;
+        m_popupWidget->now_music_name.clear();
+        return;
+    }
+    int idx = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
+    m_popupWidget->now_playing = idx;
+    m_popupWidget->show_music->setCurrentIndex(m_popupWidget->listmodel->index(idx));
+    m_popupWidget->now_music_name = m_pluginWidget->play_files_simple[idx];
+    if (!m_pluginWidget->already_start && m_pluginWidget->play_files.size() == 1)
+    {
+        play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[0]));
+        loadLyricForCurrentTrack();
+    }
+}
+void ShowKeyPlugin::fadeIn()
+{
+    if (!play_main->isAttached())
+    {
+        return;
+    }
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+    }
+    m_fadeAnim = new QVariantAnimation(this);
+    m_fadeAnim->setDuration(400);
+    m_fadeAnim->setStartValue(0);
+    m_fadeAnim->setEndValue(m_popupWidget->set_volume_main->value());
+    m_fading = true;
+    connect(m_fadeAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v)
+    {
+        play_main->setVolume(v.toInt());
+    });
+    connect(m_fadeAnim, &QVariantAnimation::finished, this, [this]()
+    {
+        m_fading = false;
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+    });
+    m_fadeAnim->start();
+}
+void ShowKeyPlugin::fadeOut(std::function<void()> onFinished)
+{
+    if (!play_main->isAttached())
+    {
+        if (onFinished)
         {
-            m_popupWidget->set_volume_main->setValue(atoi(s.c_str()));
+            onFinished();
         }
-        if (load_time==2)
+        return;
+    }
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+    }
+    m_fadeAnim = new QVariantAnimation(this);
+    m_fadeAnim->setDuration(400);
+    m_fadeAnim->setStartValue(play_main->volume());
+    m_fadeAnim->setEndValue(0);
+    m_fading = true;
+    connect(m_fadeAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v)
+    {
+        play_main->setVolume(v.toInt());
+    });
+    connect(m_fadeAnim, &QVariantAnimation::finished, this, [this, onFinished]()
+    {
+        m_fading = false;
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+        if (onFinished)
         {
-            now_time_help=(atoi(s.c_str()));
+            onFinished();
         }
-        if (load_time==3)
+    });
+    m_fadeAnim->start();
+}
+void ShowKeyPlugin::resizeCarrier()
+{
+    if (!m_popupWidget || !m_pluginWidget)
+    {
+        return;
+    }
+    int target = m_pluginWidget->play_files_simple.isEmpty() ? 200 : 500;
+    if (m_popupWidget->size_x_this != target)
+    {
+        m_popupWidget->size_x_this = target;
+        if (m_update_sender)
         {
-            all_time_help=(atoi(s.c_str()));
-        }
-        if (load_time==4)
-        {
-            m_popupWidget->set_music_speed_main->setValue(atoi(s.c_str()));
-        }
-        if (load_time==5)
-        {
-            m_popupWidget->now_playing=QString::fromStdString(s).toInt();
-        }
-        if (load_time==6)
-        {
-            m_popupWidget->the_way_of_playing=(atoi(s.c_str()));
-            if (m_popupWidget->the_way_of_playing==1)
-            {
-                m_popupWidget->action_all->setIconVisibleInMenu(true);
-                m_popupWidget->action_this->setIconVisibleInMenu(false);
-                m_popupWidget->action_random->setIconVisibleInMenu(false);
-                m_popupWidget->action_math_way->setIconVisibleInMenu(false);
-            }
-            if (m_popupWidget->the_way_of_playing==2)
-            {
-                m_popupWidget->action_all->setIconVisibleInMenu(false);
-                m_popupWidget->action_this->setIconVisibleInMenu(true);
-                m_popupWidget->action_random->setIconVisibleInMenu(false);
-                m_popupWidget->action_math_way->setIconVisibleInMenu(false);
-            }
-            if (m_popupWidget->the_way_of_playing==3)
-            {
-                m_popupWidget->action_all->setIconVisibleInMenu(false);
-                m_popupWidget->action_this->setIconVisibleInMenu(false);
-                m_popupWidget->action_random->setIconVisibleInMenu(true);
-                m_popupWidget->action_math_way->setIconVisibleInMenu(false);
-            }
-            if (m_popupWidget->the_way_of_playing==4)
-            {
-                m_popupWidget->action_all->setIconVisibleInMenu(false);
-                m_popupWidget->action_this->setIconVisibleInMenu(false);
-                m_popupWidget->action_random->setIconVisibleInMenu(false);
-                m_popupWidget->action_math_way->setIconVisibleInMenu(true);
-            }
-        }
-        if (load_time==7)
-        {
-            m_popupWidget->p=(atoi(s.c_str()));
-        }
-        if (load_time==8)
-        {
-            m_popupWidget->q=(atoi(s.c_str()));
-        }
-        if (load_time==9)
-        {
-            m_popupWidget->n=(atoi(s.c_str()));
-        }
-        if (load_time==10)
-        {
-            m_popupWidget->b=(atoi(s.c_str()));
-        }
-        if (load_time>10)
-        {
-            m_pluginWidget->play_files.append(QString::fromStdString(s));
-            QUrl url(QString::fromStdString(s));
-            m_pluginWidget->play_files_simple.append(url.fileName());
+            m_update_sender->Send();
         }
     }
-    load_data.close();
-    if (load_time>10)
+}
+
+void ShowKeyPlugin::applyStyle()
+{
+    if (!m_popupWidget || !m_pluginWidget || !m_tipsWidget) return;
+
+    QString hexColor = color.name();
+    
+    QString listQss = QString(
+        "QScrollBar:vertical { border: none; background: rgba(0,0,0,0); width: 8px; margin: 0px; } "
+        "QScrollBar::handle:vertical { background: rgba(128,128,128,150); border-radius: 4px; min-height: 20px; } "
+        "QScrollBar::handle:vertical:hover { background: rgba(128,128,128,200); } "
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; border: none; background: none; } "
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; } "
+        "QListView { background: transparent; color: %1; border: none; outline: none; } "
+        "QListView::item:hover { background: rgba(255,255,255,100); border-left: 3px solid rgb(0,85,255); color: %1; } "
+        "QListView::item:selected { background: rgba(0,170,255,255); color: rgb(255,255,255); }"
+    ).arg(hexColor);
+    m_popupWidget->show_music->setStyleSheet(listQss);
+    m_pluginWidget->getting_music_widget->show_reply_music->setStyleSheet(listQss);
+
+    QString btnQss = QString(
+        "QPushButton{background:rgba(0,0,0,10);color:%1;border:none;border-radius:4px;padding:4px;}"
+        "QPushButton:hover{background:rgba(0,0,0,25);color:%1;}"
+    ).arg(hexColor);
+    m_popupWidget->get_music_button->setStyleSheet(btnQss);
+
+    QString lyricQss = QString("font-size:20px;color:%1").arg(lyric_color.name());
+    m_pluginWidget->lyric_main_1->setStyleSheet(lyricQss);
+    m_pluginWidget->lyric_main_2->setStyleSheet(lyricQss);
+
+    QString textQss = QString("color:%1;").arg(hexColor);
+    m_pluginWidget->show_name->setStyleSheet(textQss);
+    m_tipsWidget->setStyleSheet(textQss);
+    m_popupWidget->name->setStyleSheet(textQss);
+    m_pluginWidget->getting_music_widget->name->setStyleSheet(textQss);
+    m_pluginWidget->getting_music_widget->setvolume->setTextColor(color);
+    m_pluginWidget->getting_music_widget->setmusic_time->setTextColor(color);
+    m_pluginWidget->getting_music_widget->setmusic_speed->setTextColor(color);
+    m_pluginWidget->getting_music_widget->setmusic_pitch->setTextColor(color);
+
+    m_popupWidget->setvolume->setTextColor(color);
+    m_popupWidget->setmusic_time->setTextColor(color);
+    m_popupWidget->setmusic_speed->setTextColor(color);
+    m_popupWidget->setmusic_pitch->setTextColor(color);
+
+    m_pluginWidget->lyric_show->only_look->setStyleSheet(QString("background:rgba(%1,%2,%3,%4)")
+        .arg(back_color.red()).arg(back_color.green()).arg(back_color.blue()).arg(back_color.alpha()));
+}
+
+void ShowKeyPlugin::disable_plugin()
+{
+    if (play_main)
     {
-        not_do_anything=true;
-        m_pluginWidget->already_start=false;
-        m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
-        m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
-        m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-        m_popupWidget->show_music->setSpacing(0);
-        QModelIndex index=m_popupWidget->listmodel->index(m_popupWidget->now_playing);
-        m_popupWidget->show_music->setCurrentIndex(index);
-        m_popupWidget->now_music_name=m_popupWidget->listmodel->data(index,Qt::DisplayRole).toString();
-        if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-        {
-            m_popupWidget->now_playing = 0;
-            if (m_pluginWidget->play_files.size() == 0)
-            {
-                play_main->setMedia(nullptr);
-            }
-            else
-            {
-                play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-            }
-        }
-        else
-        {
-            play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[m_popupWidget->now_playing]));
-        }
-        m_popupWidget->now_playing = m_popupWidget->show_music->currentIndex().row();
-        play_main->setPosition(int(float(now_time_help)/100*all_time_help));
-        can_load=true;
+        play_main->pause();
     }
-    load_data.open(files_name2,ios::in);
-    load_time=-1;
-    while(getline(load_data,s))
+    if (!m_pluginWidget || !m_popupWidget)
     {
-        load_time++;
-        if (load_time==1)
-        {
-            font=QString::fromStdString(s);
-        }
-        if (load_time==2)
-        {
-            color.setNamedColor(QString::fromStdString(s));
-        }
-        if (load_time==3)
-        {
-            m_popupWidget->the_way_of_lyric=QString::fromStdString(s).toInt();
-        }
-        if (load_time==4)
-        {
-            lyric_font=QString::fromStdString(s);
-        }
-        if (load_time==5)
-        {
-            lyric_color.setNamedColor(QString::fromStdString(s));
-        }
-        if (load_time==6)
-        {
-            m_pluginWidget->the_way_of_choose_type=QString::fromStdString(s).toInt();
-            if (m_pluginWidget->the_way_of_choose_type==1)
-            {
-                m_pluginWidget->button_start_or_stop_movie->setScaledSize(QSize(23, 23));
-                m_pluginWidget->top_panel->setIconVisibleInMenu(true);
-                m_pluginWidget->dock->setIconVisibleInMenu(false);
-            }
-            if (m_pluginWidget->the_way_of_choose_type==2)
-            {
-                m_pluginWidget->button_start_or_stop_movie->setScaledSize(QSize(20, 20));
-                m_pluginWidget->top_panel->setIconVisibleInMenu(false);
-                m_pluginWidget->dock->setIconVisibleInMenu(true);
-            }
-        }
-        if (load_time==7)
-        {
-            back_color.setRed(QString::fromStdString(s).toInt());
-        }
-        if (load_time==8)
-        {
-            back_color.setGreen(QString::fromStdString(s).toInt());
-        }
-        if (load_time==9)
-        {
-            back_color.setBlue(QString::fromStdString(s).toInt());
-        }
-        if (load_time==10)
-        {
-            back_color.setAlpha(QString::fromStdString(s).toInt());
-            m_pluginWidget->lyric_show->only_look->setStyleSheet(QString("background:rgba(%1,%2,%3,%4)").arg(back_color.red()).arg(back_color.green()).arg(back_color.blue()).arg(back_color.alpha()));
-        }
-        if (load_time==11)
-        {
-            m_pluginWidget->the_way_of_choose_pos=QString::fromStdString(s).toInt();
-            if (m_pluginWidget->the_way_of_choose_pos==1)
-            {
-                m_pluginWidget->pos_up_down->setIconVisibleInMenu(true);
-                m_pluginWidget->pos_left_right->setIconVisibleInMenu(false);
-                m_pluginWidget->Layout->setDirection(QBoxLayout::LeftToRight);
-                m_pluginWidget->setLayout(m_pluginWidget->Layout);
-            }
-            if (m_pluginWidget->the_way_of_choose_pos==2)
-            {
-                m_pluginWidget->pos_up_down->setIconVisibleInMenu(false);
-                m_pluginWidget->pos_left_right->setIconVisibleInMenu(true);
-                m_pluginWidget->Layout->setDirection(QBoxLayout::Down);
-                m_pluginWidget->setLayout(m_pluginWidget->Layout);
-            }
-        }
-        if (load_time==12)
-        {
-            m_pluginWidget->getting_music_widget->set_volume_main->setValue(QString::fromStdString(s).toInt());
-        }
-        if (load_time==13)
-        {
-            m_pluginWidget->getting_music_widget->set_music_time_main->setValue(QString::fromStdString(s).toInt());
-        }
-        if (load_time==14)
-        {
-            m_pluginWidget->getting_music_widget->set_music_speed_main->setValue(QString::fromStdString(s).toInt());
-        }
+        return;
     }
-    load_data.close();
-    if (load_time>=1)
+    m_pluginWidget->already_start = false;
+    if (m_pluginWidget->getting_music_widget)
     {
-    m_popupWidget->name->setFont(font);
-    m_popupWidget->setvolume->setFont(font);
-    m_popupWidget->set_volume_main->setFont(font);
-    m_popupWidget->setmusic_time->setFont(font);
-    m_popupWidget->set_music_time_main->setFont(font);
-    m_popupWidget->setmusic_speed->setFont(font);
-    m_popupWidget->set_music_speed_main->setFont(font);
-    m_popupWidget->get_music_button->setFont(font);
-    m_popupWidget->get_music_text->setFont(font);
-    m_popupWidget->getting_music->setFont(font);
-    m_popupWidget->show_music->setFont(font);
-    m_popupWidget->show_lyric->setFont(font);
-    m_popupWidget->show_lyric_next->setFont(font);
-    m_tipsWidget->setFont(font);
-    m_pluginWidget->show_name->setFont(font);
+        m_pluginWidget->getting_music_widget->close();
+        m_pluginWidget->getting_music_widget->doing_getting = false;
     }
-    if (load_time>=4)
+    m_popupWidget->lyric_show->setIconVisibleInMenu(false);
+    m_popupWidget->lyric_hide->setIconVisibleInMenu(true);
+    m_popupWidget->lyric_move->setIconVisibleInMenu(false);
+    m_popupWidget->the_way_of_lyric = 2;
+    m_pluginWidget->lyric_show->resize(0, 0);
+}
+void ShowKeyPlugin::loadLoaderPathsFromSettings()
+{
+    QDir().mkpath(QDir::homePath() + "/.config/music-island");
+    QSettings s(QDir::homePath() + "/.config/music-island/loader.ini", QSettings::IniFormat);
+    s.beginGroup("paths");
+    if (s.contains("Qt5Network")) { Global_Loader::defaultPath_Qt5Network = s.value("Qt5Network").toString(); }
+    if (s.contains("libpulse")) { Global_Loader::defaultPath_libpulse = s.value("libpulse").toString(); }
+    if (s.contains("libpulse_simple")) { Global_Loader::defaultPath_libpulse_simple = s.value("libpulse_simple").toString(); }
+    if (s.contains("libasound")) { Global_Loader::defaultPath_libasound = s.value("libasound").toString(); }
+    if (s.contains("dbus1")) { Global_Loader::defaultPath_dbus1 = s.value("dbus1").toString(); }
+    if (s.contains("X11")) { Global_Loader::defaultPath_X11 = s.value("X11").toString(); }
+    if (s.contains("libavformat")) { Global_Loader::defaultPath_libavformat = s.value("libavformat").toString(); }
+    if (s.contains("libavcodec")) { Global_Loader::defaultPath_libavcodec = s.value("libavcodec").toString(); }
+    if (s.contains("libavutil")) { Global_Loader::defaultPath_libavutil = s.value("libavutil").toString(); }
+    if (s.contains("libswscale")) { Global_Loader::defaultPath_libswscale = s.value("libswscale").toString(); }
+    if (s.contains("libswresample")) { Global_Loader::defaultPath_libswresample = s.value("libswresample").toString(); }
+    if (s.contains("libavfilter")) { Global_Loader::defaultPath_libavfilter = s.value("libavfilter").toString(); }
+    s.endGroup();
+    s.beginGroup("sizes");
+    if (s.contains("QNetworkAccessManager")) { Global_Loader::size_QNetworkAccessManager = s.value("QNetworkAccessManager").toULongLong(); }
+    if (s.contains("QNetworkRequest")) { Global_Loader::size_QNetworkRequest = s.value("QNetworkRequest").toULongLong(); }
+    s.endGroup();
+}
+void ShowKeyPlugin::ensureDataDir()
+{
+    QDir().mkpath(QDir::homePath() + "/.local/lib/music-island-c++p");
+    QString p1 = QDir::homePath() + "/.local/lib/music-island-c++p/data.txt";
+    QString p2 = QDir::homePath() + "/.local/lib/music-island-c++p/data2.txt";
+    if (!QFile::exists(p1))
     {
-    m_pluginWidget->lyric_main_1->setFont(lyric_font);
-    m_pluginWidget->lyric_main_2->setFont(lyric_font);
+        QFile f(p1);
+        f.open(QIODevice::WriteOnly);
+        f.close();
     }
-    if (load_time>=2)
+    if (!QFile::exists(p2))
     {
-    m_popupWidget->name->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setvolume->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_volume_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setmusic_time->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_music_time_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setmusic_speed->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_music_speed_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->get_music_button->setStyleSheet(QString("QPushButton{background:rgba(0,0,0,10);color:%1}"
-                                                           "QPushButton:hover{background:rgba(0,0,0,25);color:%1}").arg(color.name()));
-    m_popupWidget->get_music_text->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->getting_music->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->show_music->setStyleSheet(QString("QListView{background:rgba(0,0,0,0);color:%1}"
-                                                     "QListView::item:hover{background:rgba(255,255,255,100);border-left:3px solid rgb(0,85,255);color:%1}"
-                                                     "QListView::item:selected{background:rgba(0,170,255,255);color:rgb(255,255,255)}").arg(color.name()));
-    m_popupWidget->show_lyric->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->show_lyric_next->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_tipsWidget->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_pluginWidget->show_name->setStyleSheet(QString("color:%1").arg(color.name()));
+        QFile f(p2);
+        f.open(QIODevice::WriteOnly);
+        f.close();
     }
-    if (load_time>=5)
+}
+void ShowKeyPlugin::load()
+{
+    ensureDataDir();
+    if (play_main)
     {
-    m_pluginWidget->lyric_main_1->setStyleSheet(QString("font-size:20px;color:%1").arg(lyric_color.name()));
-    m_pluginWidget->lyric_main_2->setStyleSheet(QString("font-size:20px;color:%1").arg(lyric_color.name()));
+        play_main->stop();
+        play_main->clearMedia();
     }
-    if(load_time>=3)
+    m_pluginWidget->already_start = false;
+    m_popupWidget->now_music_name.clear();
+    m_popupWidget->now_playing = 0;
+    m_pluginWidget->play_files_simple.clear();
+    m_pluginWidget->play_files.clear();
+    lyric_text.clear();
+    lyric_time.clear();
+    lyricsID = 0;
+    m_lyricLoaded = false;
+    m_loadedSeekMs = 0;
+    m_loadedTotalMs = 0;
+    m_loadedSeekPercent = 0;
+    m_pendingSeekMs = -1;
+    m_popupWidget->show_lyric->setText(QString());
+    m_popupWidget->show_lyric_next->setText(QString());
+    m_pluginWidget->lyric_main_1->setText(QString());
+    m_pluginWidget->lyric_main_2->setText(QString());
+    QString dataPath = QDir::homePath() + "/.local/lib/music-island-c++p/data.txt";
+    std::ifstream f(dataPath.toStdString());
+    if (f.is_open())
     {
-        if (m_popupWidget->the_way_of_lyric==1)
+        std::string s;
+        int idx = -1;
+        while (std::getline(f, s))
         {
-            m_popupWidget->lyric_show->setIconVisibleInMenu(true);
-            m_popupWidget->lyric_hide->setIconVisibleInMenu(false);
-            m_popupWidget->lyric_move->setIconVisibleInMenu(false);
-            }
-        if (m_popupWidget->the_way_of_lyric==2)
-        {
-            m_popupWidget->lyric_show->setIconVisibleInMenu(false);
-            m_popupWidget->lyric_hide->setIconVisibleInMenu(true);
-            m_popupWidget->lyric_move->setIconVisibleInMenu(false);
-        }
-        if (m_popupWidget->the_way_of_lyric==3)
-        {
-            m_popupWidget->lyric_show->setIconVisibleInMenu(false);
-            m_popupWidget->lyric_hide->setIconVisibleInMenu(false);
-            m_popupWidget->lyric_move->setIconVisibleInMenu(true);
-        }
-    }
-    if (can_load)
-    {
-    if(play_main->position()==0&&!m_pluginWidget->already_start)
-    {
-        if (m_popupWidget->now_playing < 0 || m_popupWidget->now_playing >= m_pluginWidget->play_files.size())
-        {
-            m_popupWidget->now_playing = 0;
-            if (m_pluginWidget->play_files.size() == 0)
+            idx++;
+            switch (idx)
             {
-                return;
-            }
-        }
-        lyricsID=0;
-        QString files_url=m_pluginWidget->play_files[m_popupWidget->now_playing];
-        int index;
-        index=files_url.lastIndexOf(".");
-        files_url.truncate(index);
-        files_url.append(".lrc");
-        QFile file(files_url);
-        lyric_time.clear();
-        lyric_text.clear();
-        m_popupWidget->show_lyric->setText("");
-        m_popupWidget->show_lyric_next->setText("");
-        m_pluginWidget->lyric_main_1->setText("");
-        m_pluginWidget->lyric_main_2->setText("");
-        if (file.open(QIODevice::ReadOnly|QIODevice::Text))
-        {
-            ifstream load_data;
-            load_data.open(files_url.toStdString(),ios::in);
-            string s;
-            QRegularExpression regularExpression("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?");
-            while(getline(load_data,s))
-            {
-                int index = 0;
-                QRegularExpressionMatch match;
-                match = regularExpression.match(QString::fromStdString(s),index);
-                if(match.hasMatch())
+                case 0: break;
+                case 1: { m_popupWidget->set_volume_main->setValue(std::atoi(s.c_str())); break; }
+                case 2: { m_loadedSeekPercent = std::atoi(s.c_str()); break; }
+                case 3: { m_loadedTotalMs = std::atoll(s.c_str()); break; }
+                case 4: { m_popupWidget->set_music_speed_main->setValue(std::atoi(s.c_str())); break; }
+                case 5: { m_popupWidget->now_playing = std::atoi(s.c_str()); break; }
+                case 6:
                 {
-                    int totalTime = match.captured(1).toInt() * 60000 + match.captured(2).toInt() * 1000;
-                    QString currentText =QString::fromStdString(match.captured(4).toStdString());
-                    lyric_text.push_back(currentText);
-                    lyric_time.push_back(totalTime);
+                    m_popupWidget->the_way_of_playing = std::atoi(s.c_str());
+                    m_popupWidget->action_all->setIconVisibleInMenu(m_popupWidget->the_way_of_playing == 1);
+                    m_popupWidget->action_this->setIconVisibleInMenu(m_popupWidget->the_way_of_playing == 2);
+                    m_popupWidget->action_random->setIconVisibleInMenu(m_popupWidget->the_way_of_playing == 3);
+                    m_popupWidget->action_math_way->setIconVisibleInMenu(m_popupWidget->the_way_of_playing == 4);
+                    break;
+                }
+                case 7: { m_popupWidget->p = std::atoi(s.c_str()); break; }
+                case 8: { m_popupWidget->q = std::atoi(s.c_str()); break; }
+                case 9: { m_popupWidget->n = std::atoi(s.c_str()); break; }
+                case 10: { m_popupWidget->b = std::atoi(s.c_str()); break; }
+                default:
+                {
+                    QString path = QString::fromStdString(s);
+                    m_pluginWidget->play_files.append(path);
+                    QUrl url(path);
+                    m_pluginWidget->play_files_simple.append(url.fileName());
+                    break;
                 }
             }
         }
-        else
+        f.close();
+    }
+    m_loadedSeekMs = (m_loadedTotalMs > 0) ? qint64(double(m_loadedSeekPercent) / 100.0 * m_loadedTotalMs) : 0;
+    m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
+    m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
+    m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
+    m_popupWidget->show_music->setSpacing(0);
+    if (!m_pluginWidget->play_files.isEmpty())
+    {
+        int idx2 = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
+        m_popupWidget->now_playing = idx2;
+        m_popupWidget->show_music->setCurrentIndex(m_popupWidget->listmodel->index(idx2));
+        m_popupWidget->now_music_name = m_popupWidget->listmodel->data(m_popupWidget->listmodel->index(idx2), Qt::DisplayRole).toString();
+    }
+    QString data2Path = QDir::homePath() + "/.local/lib/music-island-c++p/data2.txt";
+    std::ifstream f2(data2Path.toStdString());
+    if (f2.is_open())
+    {
+        std::string s;
+        int idx = -1;
+        while (std::getline(f2, s))
         {
-            m_popupWidget->show_lyric->setText("无歌词");
-            m_popupWidget->show_lyric_next->setText("");
-            m_pluginWidget->lyric_main_1->setText("无歌词");
-            m_pluginWidget->lyric_main_2->setText("");
+            idx++;
+            switch (idx)
+            {
+                case 0: break;
+                case 1: { font.fromString(QString::fromStdString(s)); break; }
+                case 2: { color.setNamedColor(QString::fromStdString(s)); break; }
+                case 3: { m_popupWidget->the_way_of_lyric = std::atoi(s.c_str()); break; }
+                case 4: { lyric_font.fromString(QString::fromStdString(s)); break; }
+                case 5: { lyric_color.setNamedColor(QString::fromStdString(s)); break; }
+                case 6: { m_pluginWidget->the_way_of_choose_type = std::atoi(s.c_str()); break; }
+                case 7: { int r = std::atoi(s.c_str()); back_color.setRed(r); break; }
+                case 8: { int g = std::atoi(s.c_str()); back_color.setGreen(g); break; }
+                case 9: { int bb = std::atoi(s.c_str()); back_color.setBlue(bb); break; }
+                case 10: { int a = std::atoi(s.c_str()); back_color.setAlpha(a); break; }
+                case 11: { m_pluginWidget->the_way_of_choose_pos = std::atoi(s.c_str()); break; }
+                case 12: { m_pluginWidget->getting_music_widget->set_volume_main->setValue(std::atoi(s.c_str())); break; }
+                case 13: { m_pluginWidget->getting_music_widget->set_music_time_main->setValue(std::atoi(s.c_str())); break; }
+                case 14: { m_pluginWidget->getting_music_widget->set_music_speed_main->setValue(std::atoi(s.c_str())); break; }
+                case 15: { m_popupWidget->set_music_pitch_main->setValue(std::atoi(s.c_str())); break; }
+                default: break;
+            }
         }
-        }
+        f2.close();
     }
-    play_main->stop();
-}
-void ShowKeyPlugin::save()
-{
-    system("mkdir ~/.local/lib;mkdir ~/.local/lib/music-island-c++p;touch ~/.local/lib/music-island-c++p/data.txt;touch ~/.local/lib/music-island-c++p/data2.txt");
-    string files_name=getenv("HOME")+string("/.local/lib/music-island-c++p/data.txt");
-    string files_name2=getenv("HOME")+string("/.local/lib/music-island-c++p/data2.txt");
-    fstream f;
-    f.open(files_name,ios::out);
-    f<<"//data"<<"\n";
-    f<<m_popupWidget->set_volume_main->value()<<"\n";
-    f<<m_popupWidget->set_music_time_main->value()<<"\n"<<play_main->duration()<<"\n";
-    f<<m_popupWidget->set_music_speed_main->value()<<"\n";
-    f<<m_popupWidget->now_playing<<"\n";
-    f<<m_popupWidget->the_way_of_playing<<"\n";
-    f<<m_popupWidget->p<<"\n"<<m_popupWidget->q<<"\n"<<m_popupWidget->n<<"\n"<<m_popupWidget->b<<"\n";
-    for(int it=0;it<m_pluginWidget->play_files.size();it++)
+    if (!font.toString().isEmpty())
     {
-        f<<m_pluginWidget->play_files[it].toStdString()<<"\n";
-    }
-    f.close();
-    f.open(files_name2,ios::out);
-    f<<"//data2"<<"\n";
-    f<<font.toString().toStdString()<<"\n";
-    f<<color.name().toStdString()<<"\n";
-    f<<m_popupWidget->the_way_of_lyric<<"\n";
-    f<<lyric_font.toString().toStdString()<<"\n";
-    f<<lyric_color.name().toStdString()<<"\n";
-    f<<m_pluginWidget->the_way_of_choose_type<<"\n";
-    f<<back_color.red()<<"\n";
-    f<<back_color.green()<<"\n";
-    f<<back_color.blue()<<"\n";
-    f<<back_color.alpha()<<"\n";
-    f<<m_pluginWidget->the_way_of_choose_pos<<"\n";
-    f<<m_pluginWidget->getting_music_widget->set_volume_main->value()<<endl;
-    f<<m_pluginWidget->getting_music_widget->set_music_time_main->value()<<endl;
-    f<<m_pluginWidget->getting_music_widget->set_music_speed_main->value()<<endl;
-    f.close();
-}
-void ShowKeyPlugin::color_setting()
-{
-    color=QColorDialog::getColor();
-    m_popupWidget->name->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setvolume->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_volume_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setmusic_time->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_music_time_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->setmusic_speed->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->set_music_speed_main->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->get_music_button->setStyleSheet(QString("QPushButton{background:rgba(0,0,0,10);color:%1}"
-                                                           "QPushButton:hover{background:rgba(0,0,0,25);color:%1}").arg(color.name()));
-    m_popupWidget->get_music_text->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->getting_music->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->show_music->setStyleSheet(QString("QListView{background:rgba(0,0,0,0);color:%1}"
-                                                     "QListView::item:hover{background:rgba(255,255,255,100);border-left:3px solid rgb(0,85,255);color:%1}"
-                                                     "QListView::item:selected{background:rgba(0,170,255,255);color:rgb(255,255,255)}").arg(color.name()));
-    m_popupWidget->show_lyric->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_popupWidget->show_lyric_next->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_tipsWidget->setStyleSheet(QString("color:%1").arg(color.name()));
-    m_pluginWidget->show_name->setStyleSheet(QString("color:%1").arg(color.name()));
-}
-void ShowKeyPlugin::font_setting()
-{
-    bool ok;
-    QFont now_font=m_pluginWidget->font();
-    font=QFontDialog::getFont(&ok,now_font,nullptr);
-    if (ok)
-    {
-        m_popupWidget->name->setFont(font);
-        m_popupWidget->setvolume->setFont(font);
-        m_popupWidget->set_volume_main->setFont(font);
-        m_popupWidget->setmusic_time->setFont(font);
-        m_popupWidget->set_music_time_main->setFont(font);
-        m_popupWidget->setmusic_speed->setFont(font);
-        m_popupWidget->set_music_speed_main->setFont(font);
-        m_popupWidget->get_music_button->setFont(font);
-        m_popupWidget->get_music_text->setFont(font);
-        m_popupWidget->getting_music->setFont(font);
+        m_popupWidget->setvolume->setTextFont(font);
+        m_popupWidget->setmusic_time->setTextFont(font);
+        m_popupWidget->setmusic_speed->setTextFont(font);
+        m_popupWidget->setmusic_pitch->setTextFont(font);
         m_popupWidget->show_music->setFont(font);
         m_popupWidget->show_lyric->setFont(font);
         m_popupWidget->show_lyric_next->setFont(font);
         m_tipsWidget->setFont(font);
         m_pluginWidget->show_name->setFont(font);
     }
+    if (color.isValid())
+    {
+        applyStyle();
+    }
+    if (lyric_font.toString().isEmpty())
+    {
+        lyric_font = m_pluginWidget->font();
+    }
+    m_pluginWidget->lyric_main_1->setFont(lyric_font);
+    m_pluginWidget->lyric_main_2->setFont(lyric_font);
+    applyStyle();
+    if (m_pluginWidget->the_way_of_choose_type == 2)
+    {
+        m_pluginWidget->button_start_or_stop->setFixedSize(20, 20);
+    }
+    else
+    {
+        m_pluginWidget->button_start_or_stop->setFixedSize(23, 23);
+    }
+    if (m_pluginWidget->the_way_of_choose_pos == 2)
+    {
+        m_pluginWidget->Layout->setDirection(QBoxLayout::Down);
+    }
+    else
+    {
+        m_pluginWidget->Layout->setDirection(QBoxLayout::LeftToRight);
+    }
+    m_pluginWidget->setLayout(m_pluginWidget->Layout);
+    if (m_popupWidget->the_way_of_lyric == 2)
+    {
+        m_pluginWidget->lyric_show->resize(0, 0);
+    }
+    else
+    {
+        m_pluginWidget->lyric_show->resize(700, 90);
+        m_pluginWidget->lyric_show->lyric_can_move = (m_popupWidget->the_way_of_lyric == 1);
+    }
+    resizeCarrier();
 }
-void ShowKeyPlugin::disable_plugin()
+void ShowKeyPlugin::applyLoadedData()
 {
-    play_main->pause();
-    if (!m_pluginWidget || !m_popupWidget) return;
-    m_pluginWidget->getting_music_widget->try_to_listen->pause();
-    m_pluginWidget->getting_music_widget->doing_getting=false;
-    m_pluginWidget->getting_music_widget->close();
-    m_pluginWidget->already_start=false;
-    m_popupWidget->lyric_show->setIconVisibleInMenu(false);
-    m_popupWidget->lyric_hide->setIconVisibleInMenu(true);
-    m_popupWidget->lyric_move->setIconVisibleInMenu(false);
-    m_popupWidget->the_way_of_lyric=2;
-    m_pluginWidget->lyric_show->resize(0,0);
-    m_popupWidget->show_music->setStyleSheet(QString("QListView{background:rgba(0,0,0,0);color:%1}"
-                                                     "QListView::item:hover{background:rgba(255,255,255,100);border-left:3px solid rgb(0,85,255);color:%1}"
-                                                     "QListView::item:selected{background:rgba(0,170,255,255);color:rgb(255,255,255)}").arg(color.name()));
+    if (!m_pluginWidget || !m_popupWidget)
+    {
+        return;
+    }
+    if (m_pluginWidget->play_files.isEmpty())
+    {
+        return;
+    }
+    int idx = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
+    m_popupWidget->now_playing = idx;
+    m_popupWidget->now_music_name = m_pluginWidget->play_files_simple[idx];
+    play_main->setMedia(QUrl::fromLocalFile(m_pluginWidget->play_files[idx]));
+    loadLyricForCurrentTrack();
+    onVolumeChanged(m_popupWidget->set_volume_main->value());
+    onSpeedChanged(m_popupWidget->set_music_speed_main->value());
+    onPitchChanged(m_popupWidget->set_music_pitch_main->value());
+    m_pendingSeekMs = m_loadedSeekMs;
+    auto conn = new QMetaObject::Connection();
+    *conn = connect(play_main, &MusicPlayer::mediaStatusChanged, this,
+        [this, conn](int s)
+        {
+            if (s == MusicPlayer::LoadedMedia && m_pendingSeekMs >= 0)
+            {
+                play_main->setPosition(m_pendingSeekMs);
+                m_pendingSeekMs = -1;
+                QObject::disconnect(*conn);
+                delete conn;
+            }
+        });
+}
+void ShowKeyPlugin::save()
+{
+    ensureDataDir();
+    QString p1 = QDir::homePath() + "/.local/lib/music-island-c++p/data.txt";
+    std::ofstream f1(p1.toStdString());
+    if (!f1.is_open())
+    {
+        return;
+    }
+    f1 << "//data" << "\n";
+    f1 << m_popupWidget->set_volume_main->value() << "\n";
+    f1 << m_popupWidget->set_music_time_main->value() << "\n";
+    f1 << play_main->duration() << "\n";
+    f1 << m_popupWidget->set_music_speed_main->value() << "\n";
+    f1 << m_popupWidget->now_playing << "\n";
+    f1 << m_popupWidget->the_way_of_playing << "\n";
+    f1 << m_popupWidget->p << "\n";
+    f1 << m_popupWidget->q << "\n";
+    f1 << m_popupWidget->n << "\n";
+    f1 << m_popupWidget->b << "\n";
+    for (int i = 0; i < m_pluginWidget->play_files.size(); ++i)
+    {
+        f1 << m_pluginWidget->play_files[i].toStdString() << "\n";
+    }
+    f1.close();
+    QString p2 = QDir::homePath() + "/.local/lib/music-island-c++p/data2.txt";
+    std::ofstream f2(p2.toStdString());
+    if (!f2.is_open())
+    {
+        return;
+    }
+    f2 << "//data2" << "\n";
+    f2 << font.toString().toStdString() << "\n";
+    f2 << color.name().toStdString() << "\n";
+    f2 << m_popupWidget->the_way_of_lyric << "\n";
+    f2 << lyric_font.toString().toStdString() << "\n";
+    f2 << lyric_color.name().toStdString() << "\n";
+    f2 << m_pluginWidget->the_way_of_choose_type << "\n";
+    f2 << back_color.red() << "\n";
+    f2 << back_color.green() << "\n";
+    f2 << back_color.blue() << "\n";
+    f2 << back_color.alpha() << "\n";
+    f2 << m_pluginWidget->the_way_of_choose_pos << "\n";
+    f2 << m_pluginWidget->getting_music_widget->set_volume_main->value() << "\n";
+    f2 << m_pluginWidget->getting_music_widget->set_music_time_main->value() << "\n";
+    f2 << m_pluginWidget->getting_music_widget->set_music_speed_main->value() << "\n";
+    f2 << m_popupWidget->set_music_pitch_main->value() << "\n";
+    f2.close();
+}
+void ShowKeyPlugin::color_setting()
+{
+    QColor c = QColorDialog::getColor(color, nullptr);
+    if (!c.isValid())
+    {
+        return;
+    }
+    color = c;
+    applyStyle();
+}
+void ShowKeyPlugin::font_setting()
+{
+    bool ok = false;
+    QFont newFont = QFontDialog::getFont(&ok, font, nullptr);
+    if (!ok)
+    {
+        return;
+    }
+    font = newFont;
+    m_popupWidget->setvolume->setTextFont(font);
+    m_popupWidget->setmusic_time->setTextFont(font);
+    m_popupWidget->setmusic_speed->setTextFont(font);
+    m_popupWidget->setmusic_pitch->setTextFont(font);
+    m_popupWidget->show_music->setFont(font);
+    m_popupWidget->show_lyric->setFont(font);
+    m_popupWidget->show_lyric_next->setFont(font);
+    m_tipsWidget->setFont(font);
+    m_pluginWidget->show_name->setFont(font);
 }

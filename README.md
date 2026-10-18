@@ -220,3 +220,25 @@ QT版本 5.15.6
 QDBusMessage dbus_signal1 = QDBusMessage::createSignal("/music/island","music.island","lyric1");
 
 QDBusMessage dbus_signal2 = QDBusMessage::createSignal("/music/island","music.island","lyric2");
+
+## 2026/10/18 巨量重构更新
+
+本次更新进行了几乎覆盖全量代码的重构，彻底摆脱了旧版本中大量硬编码、UI重叠以及崩溃问题。主要包括以下内容：
+
+### 🚀 架构与加载器升级
+*   **全动态加载 (Loader)**：移除了对 `QtMultimedia`、`QtNetwork`、`QtDBus`、`libX11` 的硬链接依赖，全面接入 `Easy_Desktop` 提供的 `Multimedia_Loader` / `QNetwork_Loader` / `Dbus_Loader`。
+*   **接口兼容**：完全适配 `Easy_Desktop` 新版 `PluginsItemInterface`，支持 `init_V_0_0_3` 动态获取宿主 Loader。若在 `dde-dock` 或 `dde-top-panel` 下运行，则自动降级使用插件内置的 Loader。
+*   **动态库路径配置**：新增 UI 设置，可通过配置文件 `~/.config/music-island/loader.ini` 自定义各底层库的加载路径（修复了 XPointer 无法自定义路径的问题）。
+*   **核心播放器**：用 `MusicPlayer` 封装替代了 `QMediaPlayer`，彻底改用 FFmpeg 解码，支持无损音频。
+*   **全局鼠标监听**：废弃了易崩溃的 XRecord，改用 `XQueryPointer` 轮询获取全局点击。
+*   **翻译模块**：接入 Easy_Desktop 的 `Trans_Sender` 体系，支持通过宿主的动态翻译模块加载 `.qm` 文件实时刷新 UI。
+
+### 🎨 UI 与布局大修
+*   **彻底移除绝对定位**：全面改用 `QHBoxLayout` 和 `QVBoxLayout`，解决了所有文字挤压、重叠、越界的问题。
+*   **尺寸固定**：Popup 和试听界面尺寸统一固定为 `675 x 350`，左侧进度条面板固定为 `260 x 240`。
+*   **进度条重构**：摒弃了基于全局鼠标按下的 `QS_music_long_move` 机制，改用原生 `sliderPressed` / `sliderReleased` 信号。修复了拖动进度条松手后会跳回原处的 bug。
+*   **新增音调（Pitch）控制**：新增音调滑块，支持变调，并持久化保存。
+*   **按钮美化**：音量、进度条、速度、音调的文本标签重新设计为 `Media_WidgetAction_Button`，支持悬停变色、点击弹窗（`Time_Dialog` / `Single_Int_Dialog`）精确输入数值。
+*   **默认配色**：将默认文字颜色调整为黑色，将默认歌词背景调整为半透明，修复了设置颜色后重启失效的问题。
+
+

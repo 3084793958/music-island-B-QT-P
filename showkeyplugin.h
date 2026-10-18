@@ -1,13 +1,20 @@
 #ifndef SHOWKEYPLUGIN_H
 #define SHOWKEYPLUGIN_H
-
-#include <interfaces/pluginsiteminterface.h>
-#include<QObject>
-#include<informationwidget.h>
-#include<informationpopup.h>
-#include<QMediaPlayer>
-#include<QNetworkAccessManager>
-#include<QNetworkReply>
+#include <QObject>
+#include <QTimer>
+#include <QLabel>
+#include <QVariantAnimation>
+#include <QColor>
+#include <QFont>
+#include <QStringList>
+#include <functional>
+#include <memory>
+#include "interfaces/dde-dock/v1.2.3/pluginsiteminterface.h"
+#include "informationwidget.h"
+#include "informationpopup.h"
+#include "musicplayer.h"
+class QNetwork_Loader_Interface;
+class QDbus_Loader_Interface;
 class ShowKeyPlugin : public QObject, PluginsItemInterface
 {
     Q_OBJECT
@@ -17,15 +24,14 @@ public:
     explicit ShowKeyPlugin(QObject *parent = nullptr);
     ~ShowKeyPlugin() override;
     const QString pluginName() const override;
+    const QString pluginDisplayName() const override;
     void init(PluginProxyInterface *proxyInter) override;
     QWidget *itemWidget(const QString &itemKey) override;
     QWidget *itemTipsWidget(const QString &itemKey) override;
-    const QString pluginDisplayName() const override;
     QWidget *itemPopupApplet(const QString &itemKey) override;
     bool pluginIsAllowDisable() override;
     bool pluginIsDisable() override;
     void pluginStateSwitched() override;
-    //for Easy_Desktop
     bool pluginIsAllowUnload() override;
     void pluginUnload() override;
     void pluginGetCarrierQMenu(Carrier_Type carrier_type, QMenu *menu, P_Sender * const action_sender) override;
@@ -33,47 +39,88 @@ public:
     void pluginGetIsMouseInPluginCarrier(Carrier_Type carrier_type, bool result) override;
     void pluginGetSender(P_Sender * const update_sender, P_Sender * const send_data_sender) override;
     bool pluginSetShowCarrierCloseButton(Carrier_Type carrier_type, bool *isValid) override;
-    P_Sender *m_update_sender = nullptr;
-    //for Easy_Desktop
-    QTimer *update_timer=new QTimer(this);
-    QMediaPlayer *play_main=new QMediaPlayer(this);
-    bool not_do_anything=false;
-    int number_help=100;
-    int time,h,m,s,time_all,time_h,time_m,time_s;
-    int load_time;
-    int now_time_help;
-    int all_time_help;
-    bool first_time=true;
-    bool out_thing=false;
-    QList<QString> lyric_text;
-    QList<int> lyric_time;
-    QColor color;
-    QFont font;
-    QFont lyric_font;
-    QColor lyric_color;
-    int music_id;
-    int lyricsID=0;
-    string lyric_main;
-    bool change_change=false;
-    bool can_load=false;
-    QColor back_color;
-    QString get_artists;
-    QTimer *to_do_timer=new QTimer(this);
-    QTimer *to_find_lyric=new QTimer(this);
+    void Trans_Update() override;
+    void init_V_0_0_3(const QStringList &loaderNames, const P_Sender *seek_loader_sender, const P_Sender *recive_loader_sender) override;
+    void call_plugin_save() override;
+    void easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name) override;
 public slots:
     void timer_update();
     void timer_to_do();
-    void find_lyric_timer();
+private slots:
+    void onBackClicked();
+    void onNextClicked();
+    void onPlayPauseClicked();
+    void onLayoutChanged();
+    void onPlaylistChanged();
+    void onSeekRequested(qint64 target_ms);
+    void onVolumeChanged(int v);
+    void onSpeedChanged(int v);
+    void onPitchChanged(int v);
+    void onSearchRequested(const QString &keyword);
+    void onTrackDoubleClicked(int row);
+    void onCleanAllRequested();
+    void onRemoveTrackRequested(int row);
+    void onDeleteFileRequested(int row);
+    void onMoveUpRequested(int row);
+    void onMoveDownRequested(int row);
+    void onWaitToDoRequested(int way, int ms);
+    void onLyricModeChanged(int mode);
+    void onSetLyricFontRequested();
+    void onSetBackColorRequested();
+    void onGetLyricRequested();
+    void onPositionChanged(qint64 pos);
+    void onStateChanged(int state);
+    void onPlayerError(const QString &msg);
+    void onGettingMusicChanged();
 private:
-    InformationWidget *m_pluginWidget;
-    QLabel *m_tipsWidget;
-    InformationPopup *m_popupWidget;
-public:
+    void connectMusicPlayerSignals();
+    void connectUiSignals();
+    void ensureDataDir();
+    void loadLoaderPathsFromSettings();
+    void applyLoadedData();
+    void switchToTrack(int idx, bool autoPlay);
+    void loadLyricForCurrentTrack();
+    void updateLyricsIDByPosition(qint64 pos_ms);
+    void broadcastLyric(const QString &text1, const QString &text2);
+    void rebuildPlaylistModel();
+    void fadeIn();
+    void fadeOut(std::function<void()> onFinished);
+    void applyStyle();
+    void resizeCarrier();
+    void disable_plugin();
     void load();
     void save();
     void color_setting();
     void font_setting();
-    void disable_plugin();
+    InformationWidget *m_pluginWidget = nullptr;
+    QLabel *m_tipsWidget = nullptr;
+    InformationPopup *m_popupWidget = nullptr;
+    MusicPlayer *play_main = nullptr;
+    MusicPlayer *m_tryPlayer = nullptr;
+    P_Sender *m_update_sender = nullptr;
+    QTimer *update_timer = new QTimer(this);
+    QTimer *to_do_timer = new QTimer(this);
+    QNetwork_Loader_Interface *m_hostNetwork = nullptr;
+    QDbus_Loader_Interface *m_hostDbus = nullptr;
+    QNetwork_Loader_Interface *m_netLoader = nullptr;
+    QDbus_Loader_Interface *m_dbusLoader = nullptr;
+    bool m_dbusEnabled = false;
+    bool m_loaderAttached = false;
+    bool m_fading = false;
+    QVariantAnimation *m_fadeAnim = nullptr;
+    qint64 m_pendingSeekMs = -1;
+    qint64 m_loadedSeekMs = 0;
+    qint64 m_loadedTotalMs = 0;
+    int m_loadedSeekPercent = 0;
+    QList<QString> lyric_text;
+    QList<int> lyric_time;
+    int lyricsID = 0;
+    bool m_lyricLoaded = false;
+    QColor color = Qt::black;
+    QColor back_color = QColor(0, 0, 0, 10);
+    QFont font;
+    QFont lyric_font;
+    QColor lyric_color = Qt::black;
+    int m_waitWay = 0;
 };
-
-#endif // SHOWKEYPLUGIN_H
+#endif

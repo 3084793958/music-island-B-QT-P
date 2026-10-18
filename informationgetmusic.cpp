@@ -1,397 +1,610 @@
 #include "informationgetmusic.h"
-#include<fstream>
+#include "core/dialog/time_dialog.h"
+#include "core/dialog/single_int_dialog.h"
+#include "informationpopup.h"
+#include "musicplayer.h"
+#include "platform_netease.h"
+#include "core/libraryload/qnetwork_loader.h"
+#include "interfaces/loader/qnetwork_loader_interface.h"
+#include "core/tools/trans/trans_sender.h"
+
 InformationGetmusic::InformationGetmusic(QWidget *parent)
-    :QWidget(parent)
+    : QWidget(parent)
 {
-    connect(manager,SIGNAL(finished(QNetworkReply *)),this,SLOT(getting_music(QNetworkReply *)));
-    connect(manager_lyric,SIGNAL(finished(QNetworkReply *)),this,SLOT(getting_lyric(QNetworkReply *)));
+    m_platforms << NetEasePlatform::instance();
+    m_currentPlatform = m_platforms.first();
+
+    name = new QLabel(tr("music island试听"), this);
+    name->setAlignment(Qt::AlignCenter);
+    setvolume = new Media_WidgetAction_Button(this);
+    set_volume_main = new QSlider(Qt::Horizontal, this);
+    setmusic_time = new Media_WidgetAction_Button(this);
+    set_music_time_main = new QSlider(Qt::Horizontal, this);
+    setmusic_speed = new Media_WidgetAction_Button(this);
+    set_music_speed_main = new QSlider(Qt::Horizontal, this);
+    setmusic_pitch = new Media_WidgetAction_Button(this);
+    set_music_pitch_main = new QSlider(Qt::Horizontal, this);
+    try_to_listen_button_play = new QPushButton(tr("播放"), this);
+    try_to_listen_button_pause = new QPushButton(tr("暂停"), this);
+    show_reply_music = new QListView(this);
+    get_it_button = new QPushButton(tr("选中"), this);
+    do_not_get_button = new QPushButton(tr("取消"), this);
+    up_page = new QPushButton(tr("上"), this);
+    down_page = new QPushButton(tr("下"), this);
+    only_music = new QPushButton(tr("仅音乐"), this);
+    only_lyric = new QPushButton(tr("配置歌词"), this);
+
     setWindowFlag(Qt::WindowCloseButtonHint);
-    setWindowTitle("music-island试听");
-    resize(500,270);
-    name->move(50,0);
-    setvolume->move(0,15);
-    set_volume_main->move(50,15);
-    set_volume_main->resize(150,40);
+    setWindowTitle(tr("music-island试听"));
+
     set_volume_main->setMinimum(0);
-    set_volume_main->setMaximum(100);
+    set_volume_main->setMaximum(300);
     set_volume_main->setSingleStep(10);
     set_volume_main->setValue(100);
     set_volume_main->setTickPosition(QSlider::TicksBelow);
     set_volume_main->setTickInterval(10);
-    connect(set_volume_main, SIGNAL(valueChanged(int)), this, SLOT(qslider_doing(int)));
-    setmusic_time->move(0,55);
-    set_music_time_main->move(50,55);
-    set_music_time_main->resize(150,40);
+    connect(set_volume_main, &QSlider::valueChanged, this, &InformationGetmusic::qslider_doing);
+
     set_music_time_main->setMinimum(0);
     set_music_time_main->setMaximum(100);
     set_music_time_main->setSingleStep(10);
-    set_music_time_main->setValue(now_music_long);
+    set_music_time_main->setValue(0);
     set_music_time_main->setTickPosition(QSlider::TicksBelow);
     set_music_time_main->setTickInterval(10);
-    connect(set_music_time_main, SIGNAL(valueChanged(int)), this, SLOT(music_value_doing(int)));
-    setmusic_speed->move(0,95);
-    set_music_speed_main->move(50,95);
-    set_music_speed_main->resize(150,40);
+    connect(set_music_time_main, &QSlider::valueChanged, this, &InformationGetmusic::music_value_doing);
+
     set_music_speed_main->setMinimum(10);
     set_music_speed_main->setMaximum(300);
     set_music_speed_main->setSingleStep(10);
     set_music_speed_main->setValue(100);
     set_music_speed_main->setTickPosition(QSlider::TicksBelow);
     set_music_speed_main->setTickInterval(10);
-    connect(set_music_speed_main, SIGNAL(valueChanged(int)), this, SLOT(music_value_speed(int)));
-    show_reply_music->move(200,0);
-    show_reply_music->resize(300,230);
-    try_to_listen_button_play->move(0,140);
-    try_to_listen_button_play->resize(75,40);
-    try_to_listen_button_pause->move(80,140);
-    try_to_listen_button_pause->resize(75,40);
-    connect(try_to_listen_button_play,SIGNAL(clicked()),this,SLOT(try_to_listen_button_play_click()));
-    connect(try_to_listen_button_pause,SIGNAL(clicked()),this,SLOT(try_to_listen_button_pause_click()));
-    get_it_button->move(0,185);
-    do_not_get_button->move(80,185);
-    get_it_button->resize(75,40);
-    do_not_get_button->resize(75,40);
-    connect(get_it_button,SIGNAL(clicked()),this,SLOT(get_it_button_click()));
-    connect(do_not_get_button,SIGNAL(clicked()),this,SLOT(do_not_get_button_click()));
-    up_page->move(160,140);
-    up_page->resize(40,40);
-    down_page->move(160,185);
-    down_page->resize(40,40);
-    connect(up_page,SIGNAL(clicked()),this,SLOT(up_page_button_click()));
-    connect(down_page,SIGNAL(clicked()),this,SLOT(down_page_button_click()));
-    only_music->move(0,230);
-    only_music->resize(95,40);
-    only_lyric->move(100,230);
-    only_lyric->resize(95,40);
-    connect(only_music,SIGNAL(clicked()),this,SLOT(only_music_click()));
-    connect(only_lyric,SIGNAL(clicked()),this,SLOT(only_lyric_click()));
+    connect(set_music_speed_main, &QSlider::valueChanged, this, &InformationGetmusic::music_value_speed);
+
+    set_music_pitch_main->setMinimum(10);
+    set_music_pitch_main->setMaximum(300);
+    set_music_pitch_main->setSingleStep(10);
+    set_music_pitch_main->setValue(100);
+    set_music_pitch_main->setTickPosition(QSlider::TicksBelow);
+    set_music_pitch_main->setTickInterval(10);
+    connect(set_music_pitch_main, &QSlider::valueChanged, this, &InformationGetmusic::music_value_pitch);
+
+    // 绑定点击事件
+    connect(setvolume, &QPushButton::clicked, this, [this](){
+        Single_Int_Dialog::showDialog(nullptr, {"设置音量","设置音量","音量 (0~300):", ""}, {tr("设置音量"),tr("设置音量"),tr("音量 (0~300):")}, {0, set_volume_main->value(), 10, 300}, [this](int v){ set_volume_main->setValue(v); }, nullptr);
+    });
+    connect(setmusic_time, &QPushButton::clicked, this, [this](){
+        Time_Dialog::showDialog(nullptr, {"设置进度","设置进度条","设置进度:", ""}, {tr("设置进度"),tr("设置进度条"),tr("设置进度:")}, {0, m_tryPlayer ? m_tryPlayer->position() : 0, m_tryPlayer ? m_tryPlayer->duration() : 3599999}, [this](qint64 ms){ if(m_tryPlayer) m_tryPlayer->setPosition(ms); }, nullptr);
+    });
+    connect(setmusic_speed, &QPushButton::clicked, this, [this](){
+        Single_Int_Dialog::showDialog(nullptr, {"设置速度","设置速度","速度 (10~300):", ""}, {tr("设置速度"),tr("设置速度"),tr("速度 (10~300):")}, {10, set_music_speed_main->value(), 10, 300}, [this](int v){ set_music_speed_main->setValue(v); }, nullptr);
+    });
+    connect(setmusic_pitch, &QPushButton::clicked, this, [this](){
+        Single_Int_Dialog::showDialog(nullptr, {"设置音调","设置音调","音调 (10~300):", ""}, {tr("设置音调"),tr("设置音调"),tr("音调 (10~300):")}, {10, set_music_pitch_main->value(), 10, 300}, [this](int v){ set_music_pitch_main->setValue(v); }, nullptr);
+    });
+
+    connect(try_to_listen_button_play, &QPushButton::clicked, this, &InformationGetmusic::try_to_listen_button_play_click);
+    connect(try_to_listen_button_pause, &QPushButton::clicked, this, &InformationGetmusic::try_to_listen_button_pause_click);
+    connect(get_it_button, &QPushButton::clicked, this, &InformationGetmusic::get_it_button_click);
+    connect(do_not_get_button, &QPushButton::clicked, this, &InformationGetmusic::do_not_get_button_click);
+    connect(up_page, &QPushButton::clicked, this, &InformationGetmusic::up_page_button_click);
+    connect(down_page, &QPushButton::clicked, this, &InformationGetmusic::down_page_button_click);
+    connect(only_music, &QPushButton::clicked, this, &InformationGetmusic::only_music_click);
+    connect(only_lyric, &QPushButton::clicked, this, &InformationGetmusic::only_lyric_click);
+
     button_timer->setInterval(30);
-    connect(button_timer,SIGNAL(timeout()),this,SLOT(timer_of_button()));
+    connect(button_timer, &QTimer::timeout, this, &InformationGetmusic::timer_of_button);
     button_timer->start();
+
+    connect(Trans_Sender::instance(), &Trans_Sender::Trans_sig, this, &InformationGetmusic::refreshDynamicText);
+
+    // 纯 Layout 布局
+    setvolume->setFixedWidth(60);
+    set_volume_main->setMinimumWidth(120);
+    set_music_time_main->setMinimumWidth(120);
+    set_music_speed_main->setMinimumWidth(120);
+    set_music_pitch_main->setMinimumWidth(120);
+    setmusic_time->setFixedWidth(60);
+    setmusic_speed->setFixedWidth(60);
+    setmusic_pitch->setFixedWidth(60);
+
+    QWidget *leftPanel = new QWidget(this);
+    QVBoxLayout *leftLayout = new QVBoxLayout(leftPanel);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    leftLayout->addWidget(name);
+
+    QHBoxLayout *volLayout = new QHBoxLayout();
+    volLayout->addWidget(setvolume);
+    volLayout->addWidget(set_volume_main);
+    leftLayout->addLayout(volLayout);
+
+    QHBoxLayout *timeLayout = new QHBoxLayout();
+    timeLayout->addWidget(setmusic_time);
+    timeLayout->addWidget(set_music_time_main);
+    leftLayout->addLayout(timeLayout);
+
+    QHBoxLayout *speedLayout = new QHBoxLayout();
+    speedLayout->addWidget(setmusic_speed);
+    speedLayout->addWidget(set_music_speed_main);
+    leftLayout->addLayout(speedLayout);
+
+    QHBoxLayout *pitchLayout = new QHBoxLayout();
+    pitchLayout->addWidget(setmusic_pitch);
+    pitchLayout->addWidget(set_music_pitch_main);
+    leftLayout->addLayout(pitchLayout);
+
+    leftLayout->addStretch();
+
+    QHBoxLayout *topLayout = new QHBoxLayout();
+    topLayout->addWidget(leftPanel, 1);
+    topLayout->addWidget(show_reply_music, 2);
+
+    QHBoxLayout *btnLayout = new QHBoxLayout();
+    btnLayout->addWidget(try_to_listen_button_play);
+    btnLayout->addWidget(try_to_listen_button_pause);
+    btnLayout->addWidget(up_page);
+    btnLayout->addWidget(down_page);
+    btnLayout->addWidget(get_it_button);
+    btnLayout->addWidget(do_not_get_button);
+    btnLayout->addWidget(only_music);
+    btnLayout->addWidget(only_lyric);
+
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(5, 5, 5, 5);
+    mainLayout->addLayout(topLayout, 1);
+    mainLayout->addLayout(btnLayout);
+
+    show_reply_music->setAlternatingRowColors(true);
+    resize(675, 350);
+
+    refreshDynamicText(); // 关键：初始化标签文字
+}
+InformationGetmusic::~InformationGetmusic()
+{
+    button_timer->stop();
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        delete m_fadeAnim;
+        m_fadeAnim = nullptr;
+    }
+}
+void InformationGetmusic::attachLoaders(QNetwork_Loader_Interface *net, MusicPlayer *tryPlayer)
+{
+    m_netLoader = net;
+    m_tryPlayer = tryPlayer;
+}
+QNetwork_Loader_Interface *InformationGetmusic::netLoader()
+{
+    if (m_netLoader)
+    {
+        return m_netLoader;
+    }
+    return QNetwork_Loader::instance();
+}
+MusicPlatform *InformationGetmusic::currentPlatform()
+{
+    return m_currentPlatform;
+}
+
+void InformationGetmusic::refreshDynamicText()
+{
+    setWindowTitle(tr("music-island试听"));
+    name->setText(tr("music island试听"));
+    setvolume->setText(tr("设置音量\n%1%").arg(set_volume_main->value()));
+    setmusic_time->setText(tr("进度条\n%1:%2:%3").arg(h).arg(m).arg(s));
+    setmusic_speed->setText(tr("速度\n%1%").arg(set_music_speed_main->value()));
+    setmusic_pitch->setText(tr("音调\n%1%").arg(set_music_pitch_main->value()));
+    try_to_listen_button_play->setText(tr("播放"));
+    try_to_listen_button_pause->setText(tr("暂停"));
+    get_it_button->setText(tr("选中"));
+    do_not_get_button->setText(tr("取消"));
+    up_page->setText(tr("上"));
+    down_page->setText(tr("下"));
+    only_music->setText(tr("仅音乐"));
+    only_lyric->setText(tr("配置歌词"));
 }
 void InformationGetmusic::qslider_doing(int value)
 {
-    setvolume->setText("设置音量\n"+QString::number(value)+"%");
-    try_to_listen->setVolume(value);
+    setvolume->setText(tr("设置音量\n%1%").arg(value));
+    if (m_tryPlayer && m_tryPlayer->isAttached() && !m_fading)
+    {
+        m_tryPlayer->setVolume(value);
+    }
 }
 void InformationGetmusic::music_value_doing(int value)
 {
-    if (HS_time_moving==false)
+    if (HS_time_moving)
     {
-        try_to_listen->setPosition(try_to_listen->duration()*value/100);
+        return;
     }
+    if (!m_tryPlayer || !m_tryPlayer->isAttached())
+    {
+        return;
+    }
+    qint64 dur = m_tryPlayer->duration();
+    if (dur <= 0)
+    {
+        return;
+    }
+    m_tryPlayer->setPosition(dur * value / 100);
 }
 void InformationGetmusic::music_value_speed(int value)
 {
-    setmusic_speed->setText("速度\n"+QString::number(value)+"%");
-    try_to_listen->setPlaybackRate(qreal(float(value)/100));
-}
-QString InformationGetmusic::get_music_main(QString s_music_name,int page)
-{
-    if ((s_music_name!=nullptr)and(page>=0))
+    setmusic_speed->setText(tr("速度\n%1%").arg(value));
+    if (m_tryPlayer && m_tryPlayer->isAttached())
     {
-        QString url="http://music.163.com/api/search/get/web?csrf_token=hlpretag=&hlposttag=&s={"+s_music_name+"}&type=1&offset="+QString::number(page)+"&total=true&limit=10";
-        return url;
+        m_tryPlayer->setPlaybackRate(qreal(value) / 100.0);
+    }
+}
+
+void InformationGetmusic::music_value_pitch(int value)
+{
+    setmusic_pitch->setText(tr("音调\n%1%").arg(value));
+    if (m_tryPlayer && m_tryPlayer->isAttached())
+    {
+        m_tryPlayer->setPitch(qreal(value) / 100.0);
+    }
+}
+
+void InformationGetmusic::timer_of_button()
+{
+    if (!m_tryPlayer || !m_tryPlayer->isAttached())
+    {
+        return;
+    }
+    HS_time_moving = true;
+    qint64 dur = m_tryPlayer->duration();
+    if (dur > 0)
+    {
+        set_music_time_main->setValue(int(m_tryPlayer->position() * 100 / dur));
     }
     else
     {
-        return nullptr;
+        set_music_time_main->setValue(0);
+    }
+    HS_time_moving = false;
+    time = int(m_tryPlayer->position() / 1000);
+    h = time / 3600;
+    m = (time - h * 3600) / 60;
+    s = time - h * 3600 - m * 60;
+    setmusic_time->setText(tr("进度条\n%1:%2:%3").arg(h).arg(m).arg(s));
+    if (isHidden())
+    {
+        m_tryPlayer->stop();
+        page = 0;
     }
 }
-void InformationGetmusic::getting_music(QNetworkReply *reply)
+void InformationGetmusic::fade_in()
 {
-    doing_getting=true;
-    show();
-    QString get_artists;
-    QByteArray get_reply=reply->readAll();
-    QJsonParseError error;
-    QJsonDocument json_recv = QJsonDocument::fromJson(get_reply,&error);
-    reply_music_list.clear();
-    name_to_filesname.clear();
-    reply_music_to_url.clear();
-    get_music_id.clear();
-    if(error.error != QJsonParseError::NoError)
+    if (!m_tryPlayer || !m_tryPlayer->isAttached())
     {
-        QMessageBox::information(nullptr,"非法字符","非法字符");
+        return;
     }
-    else
+    if (m_fadeAnim)
     {
-        QJsonObject totalObject = json_recv.object();
-        QStringList keys = totalObject.keys();
-        if(keys.contains("result"))
+        m_fadeAnim->stop();
+        m_fadeAnim->deleteLater();
+        m_fadeAnim = nullptr;
+    }
+    m_fadeAnim = new QVariantAnimation(this);
+    m_fadeAnim->setDuration(400);
+    m_fadeAnim->setStartValue(0);
+    m_fadeAnim->setEndValue(set_volume_main->value());
+    m_fading = true;
+    connect(m_fadeAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v)
+    {
+        if (m_tryPlayer && m_tryPlayer->isAttached())
         {
-            QJsonObject resultObject = totalObject["result"].toObject();
-            QStringList resultKeys = resultObject.keys();
-            if(resultKeys.contains("songs"))
-            {
-                QJsonArray array = resultObject["songs"].toArray();
-                for(auto i : array)
-                {
-                    QJsonObject object1 = i.toObject();
-                    if (!object1.contains("fee")||object1["fee"].toInt()!=1)
-                    {
-                    get_music_id.append(static_cast<long>(object1["id"].toDouble()));//int不够用
-                    QStringList artistsKeys = object1.keys();
-                    if(artistsKeys.contains("artists"))
-                    {
-                        QJsonArray artistsArray = object1["artists"].toArray();
-                        get_artists.clear();
-                        for(auto j : artistsArray)
-                        {
-                            QJsonObject object2 = j.toObject();
-                            if(get_artists==nullptr)
-                            {
-                                get_artists=object2["name"].toString();
-                            }
-                            else
-                            {
-                                get_artists.append("&");
-                                get_artists.append(object2["name"].toString());
-                            }
-                        }
-                        QString music_name=QString(object1["name"].toString()+"--"+get_artists+"--"+QString::number(static_cast<long>(object1["id"].toDouble()))).replace("'","").replace('"',"").replace("/","");
-                        QString files_name=QString(object1["name"].toString()+"--"+get_artists).replace("'","").replace('"',"").replace("/","");
-                        QString music_id=QString::number(static_cast<long>(object1["id"].toDouble()));
-                        reply_music_list.append(music_name);
-                        name_to_filesname.insert(music_name,files_name);
-                        reply_music_to_url.insert(music_name,QUrl("http://music.163.com/song/media/outer/url?id="+music_id));
-                    }
-                    else
-                    {
-                        QString music_name=QString(object1["name"].toString()+"--"+QString::number(static_cast<long>(object1["id"].toDouble()))).replace("'","").replace('"',"").replace("/","");
-                        QString files_name=QString(object1["name"].toString()+"--").replace("'","").replace('"',"").replace("/","");
-                        QString music_id=QString::number(static_cast<long>(object1["id"].toDouble()));
-                        reply_music_list.append(music_name);
-                        name_to_filesname.insert(music_name,files_name);
-                        reply_music_to_url.insert(music_name,QUrl("http://music.163.com/song/media/outer/url?id="+music_id));
-                    }
-                    }
-                }
-            }
+            m_tryPlayer->setVolume(v.toInt());
         }
-    }
-    if (get_music_id.isEmpty())
+    });
+    connect(m_fadeAnim, &QVariantAnimation::finished, this, [this]()
     {
-        reply_music_list.append(QString::number(page));
-        listmodel->setStringList(reply_music_list);
-        show_reply_music->setModel(listmodel);
-        show_reply_music->setEditTriggers(QListView::NoEditTriggers);
-        show_reply_music->setSpacing(0);
-    }
-    else
+        m_fading = false;
+        m_fadeAnim->deleteLater();
+        m_fadeAnim = nullptr;
+    });
+    m_fadeAnim->start();
+}
+void InformationGetmusic::fade_out(std::function<void()> onFinished)
+{
+    if (!m_tryPlayer || !m_tryPlayer->isAttached())
     {
-    listmodel->setStringList(reply_music_list);
+        if (onFinished)
+        {
+            onFinished();
+        }
+        return;
+    }
+    if (m_fadeAnim)
+    {
+        m_fadeAnim->stop();
+        m_fadeAnim->deleteLater();
+        m_fadeAnim = nullptr;
+    }
+    m_fadeAnim = new QVariantAnimation(this);
+    m_fadeAnim->setDuration(400);
+    m_fadeAnim->setStartValue(m_tryPlayer->volume());
+    m_fadeAnim->setEndValue(0);
+    m_fading = true;
+    connect(m_fadeAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v)
+    {
+        if (m_tryPlayer && m_tryPlayer->isAttached())
+        {
+            m_tryPlayer->setVolume(v.toInt());
+        }
+    });
+    connect(m_fadeAnim, &QVariantAnimation::finished, this, [this, onFinished]()
+    {
+        m_fading = false;
+        m_fadeAnim->deleteLater();
+        m_fadeAnim = nullptr;
+        if (onFinished)
+        {
+            onFinished();
+        }
+    });
+    m_fadeAnim->start();
+}
+void InformationGetmusic::do_search(const QString &keyword)
+{
+    if (keyword.isEmpty())
+    {
+        return;
+    }
+    QNetwork_Loader_Interface *net = netLoader();
+    if (!net || !net->isLoaded())
+    {
+        QMessageBox::warning(this, tr("错误"), tr("network loader 不可用"));
+        return;
+    }
+    s_music_name = keyword;
+    QUrl url = m_currentPlatform->searchUrl(keyword, page);
+    int currentPage = page;
+    QPointer<InformationGetmusic> safeThis(this);
+    net->get(url, [safeThis, currentPage](const QByteArray &data, const QString &err)
+    {
+        if (!safeThis) return;
+        if (!err.isEmpty())
+        {
+            QMessageBox::information(safeThis, tr("非法字符"), err);
+            return;
+        }
+        safeThis->parse_search_result(data, currentPage);
+    });
+}
+void InformationGetmusic::parse_search_result(const QByteArray &data, int page)
+{
+    Q_UNUSED(page);
+    doing_getting = true;
+    show();
+    m_tracks = m_currentPlatform->parseSearch(data, page);
+    QStringList items;
+    for (const MusicTrack &t : m_tracks)
+    {
+        items << t.displayText;
+    }
+    if (items.isEmpty())
+    {
+        items << QString::number(page);
+    }
+    listmodel->setStringList(items);
     show_reply_music->setModel(listmodel);
     show_reply_music->setEditTriggers(QListView::NoEditTriggers);
     show_reply_music->setSpacing(0);
-    QModelIndex index=listmodel->index(0);
-    show_reply_music->setCurrentIndex(index);
-    if (try_to_listen->position()==0||try_to_listen->position()==try_to_listen->duration())
+    if (!m_tracks.isEmpty())
     {
-        try_to_listen->setMedia(QUrl(reply_music_list[0]));
+        show_reply_music->setCurrentIndex(listmodel->index(0));
     }
-    }
-}
-void InformationGetmusic::getting_lyric(QNetworkReply *reply)
-{
-    if (show_reply_music->currentIndex().row()!=-1)
-    {
-        QVariant text1 = show_reply_music->selectionModel()->selectedIndexes()[0].data();
-        QString files_name_all=getenv("HOME")+QString("/.local/lib/music-island-c++p/music_downloads/"+name_to_filesname[text1.toString()]+".mp3");
-        if (get_music_way!=2)
-        {
-    system("mkdir ~/.local/lib/music-island-c++p/music_downloads");
-    QString run1="wget "+reply_music_to_url[text1.toString()].toString()+" -O '"+files_name_all+"'";
-    string run2=run1.toStdString();
-    const char* run3=run2.c_str();
-    system(run3);
-        }
-    QByteArray get_reply_lyric=reply->readAll();
-    string lyric_main;
-    QJsonParseError error;
-    QJsonDocument json_recv = QJsonDocument::fromJson(get_reply_lyric,&error);
-    if(error.error != QJsonParseError::NoError)
-    {
-        QMessageBox::information(nullptr,"无答复",QString::number(get_music_id[show_reply_music->currentIndex().row()]));
-    }
-    else
-    {
-        //QJsonObject totalObject=json_recv.object();
-        //QStringList keys=totalObject.keys();
-        if(true/*keys.contains("lrc")*/)
-        {
-            //QJsonObject resultObject=totalObject["lrc"].toObject();
-            //QStringList resultkeys=resultObject.keys();
-            QJsonObject resultObject = json_recv.object();
-            QStringList resultkeys = resultObject.keys();
-            if(resultkeys.contains("lyric"))
-            {
-                lyric_main=resultObject["lyric"].toString().toStdString();
-            }
-        }
-        if (get_music_way==0)
-        {
-        QString run1="touch '~/.local/lib/music-island-c++p/music_downloads/"+name_to_filesname[text1.toString()]+".lrc'";
-        string run2=run1.toStdString();
-        const char* run3=run2.c_str();
-        system(run3);
-        string open_files_name=getenv("HOME")+string("/.local/lib/music-island-c++p/music_downloads/")+name_to_filesname[text1.toString()].toStdString()+".lrc";
-        fstream f;
-        f.open(open_files_name,ios::out);
-        f<<lyric_main;
-        f.close();
-        }
-        if (get_music_way==2)
-        {
-            if (find_lyric_use_name==nullptr)
-            {
-                QMessageBox::information(nullptr,"find_lyric_use_name==nullptr","true");
-            }
-            else
-            {
-                int index;
-                index=find_lyric_use_name.lastIndexOf(".");
-                find_lyric_use_name.truncate(index);
-                find_lyric_use_name.append(".lrc");
-                QString run1="touch '"+find_lyric_use_name+"'";
-                string run2=run1.toStdString();
-                const char* run3=run2.c_str();
-                system(run3);
-                fstream f;
-                f.open(find_lyric_use_name.toStdString(),ios::out);
-                f<<lyric_main;
-                f.close();
-            }
-        }
-    }
-    launch_file_name=name_to_filesname[text1.toString()];
-    launch_file_name_all=files_name_all;
-    if (get_music_way!=2)
-    {
-    can_get_music_to_list=true;
-    }
-    else
-    {
-        can_get_music_to_list=false;
-    }
-    }
-    QMessageBox::information(nullptr,"搞定","pass!");
-    hide();
-    get_music_way=0;
-    find_lyric_use_name=nullptr;
-    doing_getting=false;
 }
 void InformationGetmusic::try_to_listen_button_play_click()
 {
-    if (show_reply_music->currentIndex().row()!=-1)
+    if (show_reply_music->currentIndex().row() == -1)
     {
-        QVariant text1 = show_reply_music->selectionModel()->selectedIndexes()[0].data();
-        if (try_to_listen->media()!=reply_music_to_url[text1.toString()])
-        {
-        try_to_listen->setMedia(reply_music_to_url[text1.toString()]);
-        }
-        number_help=-5;
-        try_to_listen->play();
+        return;
     }
+    int row = show_reply_music->currentIndex().row();
+    if (row < 0 || row >= m_tracks.size())
+    {
+        return;
+    }
+    if (!m_tryPlayer || !m_tryPlayer->isAttached())
+    {
+        QMessageBox::warning(this, tr("错误"), tr("播放器不可用"));
+        return;
+    }
+    m_tryPlayer->setMedia(m_tracks[row].downloadEntry);
+    fade_in();
+    m_tryPlayer->play();
 }
 void InformationGetmusic::try_to_listen_button_pause_click()
 {
-    number_help=95;
-}
-void InformationGetmusic::timer_of_button()
-{
-    HS_time_moving=true;
-        if (try_to_listen->duration()!=0)
+    fade_out([this]()
+    {
+        if (m_tryPlayer && m_tryPlayer->isAttached())
         {
-            set_music_time_main->setValue(int(float(try_to_listen->position())/try_to_listen->duration()*100));
+            m_tryPlayer->pause();
         }
-        else
-        {
-            set_music_time_main->setValue(0);
-        }
-    HS_time_moving=false;
-    time=int(try_to_listen->position()/1000);
-    h=time/3600;
-    m=(time-h*3600)/60;
-    s=time-h*3600-m*60;
-    setmusic_time->setText(QString("进度条\n%1:%2:%3").arg(h).arg(m).arg(s));
-    if ((abs(number_help))==100)
-    {
-        try_to_listen->setVolume(set_volume_main->value());
-    }
-    else
-    {
-        try_to_listen->setVolume(abs(number_help));
-    }
-    if ((abs(number_help))<100)
-    {
-        number_help-=5;
-    }
-    if (number_help==0)
-    {
-        try_to_listen->pause();
-        number_help=-100;
-    }
-    if (isHidden())
-    {
-        try_to_listen->stop();
-        page=0;
-    }
+    });
 }
 void InformationGetmusic::get_it_button_click()
 {
-    if (show_reply_music->currentIndex().row()!=-1)
+    if (show_reply_music->currentIndex().row() == -1)
     {
-        get_music_way=0;
-        find_lyric_use_name=nullptr;
-    QString url_lyric="http://music.163.com/api/song/media?id="+QString::number(get_music_id[show_reply_music->currentIndex().row()])+"&lv=1&kv=1&tv=-1";
-    QNetworkRequest request;
-    request.setUrl(url_lyric);
-    manager_lyric->get(request);
+        return;
     }
+    int row = show_reply_music->currentIndex().row();
+    if (row < 0 || row >= m_tracks.size())
+    {
+        return;
+    }
+    get_music_way = 0;
+    do_get_lyric_for_track(m_tracks[row]);
 }
 void InformationGetmusic::do_not_get_button_click()
 {
-    doing_getting=false;
+    doing_getting = false;
     close();
 }
 void InformationGetmusic::up_page_button_click()
 {
-    if (page>0)
+    if (page <= 0)
     {
-        page--;
-        QNetworkRequest request;
-        request.setUrl(get_music_main(s_music_name,page));
-        manager->get(request);
+        return;
     }
+    page--;
+    do_search(s_music_name);
 }
 void InformationGetmusic::down_page_button_click()
 {
     page++;
-    QNetworkRequest request;
-    request.setUrl(get_music_main(s_music_name,page));
-    manager->get(request);
+    do_search(s_music_name);
 }
 void InformationGetmusic::only_music_click()
 {
-    if (show_reply_music->currentIndex().row()!=-1)
+    if (show_reply_music->currentIndex().row() == -1)
     {
-        get_music_way=1;
-        find_lyric_use_name=nullptr;
-    QString url_lyric="http://music.163.com/api/song/media?id="+QString::number(get_music_id[show_reply_music->currentIndex().row()])+"&lv=1&kv=1&tv=-1";
-    QNetworkRequest request;
-    request.setUrl(url_lyric);
-    manager_lyric->get(request);
+        return;
     }
+    int row = show_reply_music->currentIndex().row();
+    if (row < 0 || row >= m_tracks.size())
+    {
+        return;
+    }
+    get_music_way = 1;
+    do_get_lyric_for_track(m_tracks[row]);
 }
 void InformationGetmusic::only_lyric_click()
 {
-    if (show_reply_music->currentIndex().row()!=-1)
+    if (show_reply_music->currentIndex().row() == -1)
     {
-        get_music_way=2;
-    QString url_lyric="http://music.163.com/api/song/media?id="+QString::number(get_music_id[show_reply_music->currentIndex().row()])+"&lv=1&kv=1&tv=-1";
-    QNetworkRequest request;
-    request.setUrl(url_lyric);
-    manager_lyric->get(request);
+        return;
     }
+    int row = show_reply_music->currentIndex().row();
+    if (row < 0 || row >= m_tracks.size())
+    {
+        return;
+    }
+    get_music_way = 2;
+    do_get_lyric_for_track(m_tracks[row]);
+}
+void InformationGetmusic::do_get_lyric_for_track(const MusicTrack &track)
+{
+    QNetwork_Loader_Interface *net = netLoader();
+    if (!net || !net->isLoaded())
+    {
+        QMessageBox::warning(this, tr("错误"), tr("network loader 不可用"));
+        reset_state();
+        return;
+    }
+    if (!m_currentPlatform->supportsLyric())
+    {
+        if (get_music_way == 2)
+        {
+            QMessageBox::warning(this, tr("错误"), tr("当前平台不支持歌词"));
+            reset_state();
+            return;
+        }
+        download_music_then_finalize(track, QString());
+        return;
+    }
+    QUrl url = m_currentPlatform->lyricUrl(track);
+    QPointer<InformationGetmusic> safeThis(this);
+    net->get(url, [safeThis, track](const QByteArray &data, const QString &err)
+    {
+        if (!safeThis) return;
+        if (!err.isEmpty())
+        {
+            QMessageBox::warning(safeThis, tr("歌词获取失败"), err);
+            safeThis->reset_state();
+            return;
+        }
+        safeThis->on_lyric_fetched(track, data);
+    });
+}
+void InformationGetmusic::on_lyric_fetched(const MusicTrack &track, const QByteArray &data)
+{
+    QString lyricText = m_currentPlatform->parseLyric(data);
+    if (get_music_way == 2)
+    {
+        finalize_download(track, lyricText, QString());
+    }
+    else
+    {
+        download_music_then_finalize(track, lyricText);
+    }
+}
+void InformationGetmusic::download_music_then_finalize(const MusicTrack &track, const QString &lyricText)
+{
+    QUrl entry = m_currentPlatform->downloadEntryUrl(track);
+    if (!entry.isValid())
+    {
+        QMessageBox::warning(this, tr("错误"), tr("下载 URL 无效"));
+        reset_state();
+        return;
+    }
+    
+    QString savePath = QDir::homePath() + "/.local/lib/music-island-c++p/music_downloads/" + track.fileName + ".mp3";
+    QDir().mkpath(QFileInfo(savePath).absolutePath());
+    
+    // 使用 wget 绕过防盗链
+    QString urlStr = entry.toString();
+    QString cmd = QString("wget \"%1\" -O \"%2\"").arg(urlStr, savePath);
+    int ret = system(cmd.toStdString().c_str());
+    
+    if (ret != 0 || !QFileInfo(savePath).exists() || QFileInfo(savePath).size() < 10240)
+    {
+        QFile::remove(savePath);
+        QMessageBox::warning(this, tr("下载失败"), tr("下载音频失败，可能无版权或网络异常"));
+        reset_state();
+        return;
+    }
+    
+    finalize_download(track, lyricText, savePath);
+}
+
+void InformationGetmusic::finalize_download(const MusicTrack &track, const QString &lyricText, const QString &savePath)
+{
+    if (!lyricText.isEmpty() && m_currentPlatform->supportsLyric())
+    {
+        QString lrcPath;
+        if (get_music_way == 2 && !m_lyricTargetPath.isEmpty())
+        {
+            lrcPath = m_lyricTargetPath;
+        }
+        else
+        {
+            lrcPath = savePath;
+            int idx = lrcPath.lastIndexOf(".");
+            if (idx >= 0)
+            {
+                lrcPath.truncate(idx);
+            }
+            lrcPath.append(".lrc");
+        }
+        QDir().mkpath(QFileInfo(lrcPath).absolutePath());
+        QFile f(lrcPath);
+        if (f.open(QIODevice::WriteOnly))
+        {
+            f.write(lyricText.toUtf8());
+            f.close();
+        }
+    }
+    if (!savePath.isEmpty() && get_music_way != 2)
+    {
+        launch_file_name = track.fileName;
+        launch_file_name_all = savePath;
+        emit musicDownloaded(launch_file_name_all, launch_file_name);
+    }
+    QMessageBox::information(nullptr, tr("搞定"), tr("pass!"));
+    hide();
+    reset_state();
+}
+void InformationGetmusic::reset_state()
+{
+    doing_getting = false;
+    get_music_way = 0;
+    m_lyricTargetPath.clear();
+    can_get_music_to_list = false;
 }
