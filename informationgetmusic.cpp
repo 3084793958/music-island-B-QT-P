@@ -7,6 +7,7 @@
 #include "core/libraryload/qnetwork_loader.h"
 #include "interfaces/loader/qnetwork_loader_interface.h"
 #include "core/tools/trans/trans_sender.h"
+#include "download_progress_dialog.h"
 
 InformationGetmusic::InformationGetmusic(QWidget *parent)
     : QWidget(parent)
@@ -379,6 +380,7 @@ void InformationGetmusic::parse_search_result(const QByteArray &data, int page)
     Q_UNUSED(page);
     doing_getting = true;
     show();
+    m_currentTryRow = -1;
     m_tracks = m_currentPlatform->parseSearch(data, page);
     QStringList items;
     for (const MusicTrack &t : m_tracks)
@@ -414,6 +416,30 @@ void InformationGetmusic::try_to_listen_button_play_click()
         QMessageBox::warning(this, tr("错误"), tr("播放器不可用"));
         return;
     }
+    // 同一首且已装载媒体：暂停后继续播放，不重新 setMedia（否则会回到开头）
+    if (m_currentTryRow == row && m_tryPlayer->hasMedia())
+    {
+        if (m_tryPlayer->state() == MusicPlayer::PausedState)
+        {
+            // 已播放到结尾：从头重播，同样不重新 setMedia
+            if (m_tryPlayer->mediaStatus() == MusicPlayer::EndOfMedia)
+            {
+                m_tryPlayer->setPosition(0);
+            }
+            fade_in();
+            m_tryPlayer->play();
+            return;
+        }
+        if (m_tryPlayer->state() == MusicPlayer::PlayingState)
+        {
+            fade_in();
+            m_tryPlayer->play();
+            return;
+        }
+    }
+    // 不同曲目或尚未装载：重新装载并从头播放
+    m_currentTryRow = row;
+    m_tryPlayer->stop();
     m_tryPlayer->setMedia(m_tracks[row].downloadEntry);
     fade_in();
     m_tryPlayer->play();
@@ -544,24 +570,36 @@ void InformationGetmusic::download_music_then_finalize(const MusicTrack &track, 
         reset_state();
         return;
     }
-    
     QString savePath = QDir::homePath() + "/.local/lib/music-island-c++p/music_downloads/" + track.fileName + ".mp3";
     QDir().mkpath(QFileInfo(savePath).absolutePath());
-    
-    // 使用 wget 绕过防盗链
-    QString urlStr = entry.toString();
-    QString cmd = QString("wget \"%1\" -O \"%2\"").arg(urlStr, savePath);
-    int ret = system(cmd.toStdString().c_str());
-    
-    if (ret != 0 || !QFileInfo(savePath).exists() || QFileInfo(savePath).size() < 10240)
+
+    if (m_download_dialog)
     {
-        QFile::remove(savePath);
-        QMessageBox::warning(this, tr("下载失败"), tr("下载音频失败，可能无版权或网络异常"));
-        reset_state();
-        return;
+        m_download_dialog->deleteLater();
+        m_download_dialog = nullptr;
     }
-    
-    finalize_download(track, lyricText, savePath);
+    m_download_dialog = new Download_Progress_Dialog(this);
+    connect(m_download_dialog, &Download_Progress_Dialog::downloadFinished,
+            this, [this, track, lyricText](bool success, const QString &path, const QString &errorString)
+    {
+        if (m_download_dialog)
+        {
+            m_download_dialog->deleteLater();
+            m_download_dialog = nullptr;
+        }
+        if (!success)
+        {
+            QMessageBox::warning(this, tr("下载失败"), errorString);
+            reset_state();
+            return;
+        }
+        finalize_download(track, lyricText, path);
+    });
+    connect(m_download_dialog, &QObject::destroyed, this, [this]()
+    {
+        m_download_dialog = nullptr;
+    });
+    m_download_dialog->startDownload(entry, savePath);
 }
 
 void InformationGetmusic::finalize_download(const MusicTrack &track, const QString &lyricText, const QString &savePath)
@@ -607,4 +645,5 @@ void InformationGetmusic::reset_state()
     get_music_way = 0;
     m_lyricTargetPath.clear();
     can_get_music_to_list = false;
+    m_currentTryRow = -1;
 }

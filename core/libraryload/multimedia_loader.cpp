@@ -947,6 +947,12 @@ void Multimedia_Loader::decodeThreadFunc(Ffmpeg_Player *p)
         {
             ff->m_av_dict_set(openOptsSlot, "timeout", "10000000", 0);
             ff->m_av_dict_set(openOptsSlot, "rw_timeout", "10000000", 0);
+            if (url.scheme().startsWith(QStringLiteral("http")))
+            {
+                QString httpHeaders = QStringLiteral("Referer: https://music.163.com/\r\n")
+                        + QStringLiteral("User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36\r\n");
+                ff->m_av_dict_set(openOptsSlot, "headers", httpHeaders.toUtf8().constData(), 0);
+            }
         }
 
         int openRet = ff->m_avformat_open_input(&fmt, urlBytes.constData(), nullptr, openOptsSlot);

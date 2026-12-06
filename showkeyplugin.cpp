@@ -1,5 +1,6 @@
 #include "showkeyplugin.h"
 #include "musicisland_loader_dialog.h"
+#include "trans_settings_dialog.h"
 #include "core/libraryload/global_loader.h"
 #include "core/libraryload/multimedia_loader.h"
 #include "core/libraryload/qnetwork_loader.h"
@@ -15,6 +16,7 @@
 #include <QFontDialog>
 #include <QColorDialog>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -23,6 +25,12 @@
 #include <QVBoxLayout>
 #include <cmath>
 #include <fstream>
+#include <algorithm>
+#include "core/tools/secure_settings/securesettings.h"
+#include "core/tools/command/my_linux_libs.h"
+
+QString ShowKeyPlugin::open_file_location_command = "dde-file-manager --show-item %F";
+
 ShowKeyPlugin::ShowKeyPlugin(QObject *parent)
     : QObject(parent)
 {
@@ -127,9 +135,8 @@ void ShowKeyPlugin::init(PluginProxyInterface *proxyInter)
         }
         applyLoadedData();
     });
-    update_timer->setInterval(100);
+    update_timer->setInterval(50);
     connect(update_timer, &QTimer::timeout, this, &ShowKeyPlugin::timer_update);
-    update_timer->start();
     connect(to_do_timer, &QTimer::timeout, this, &ShowKeyPlugin::timer_to_do);
 }
 void ShowKeyPlugin::init_V_0_0_3(const QStringList &loaderNames,
@@ -192,11 +199,6 @@ void ShowKeyPlugin::call_plugin_save()
     }
     save();
 }
-void ShowKeyPlugin::easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name)
-{
-    Q_UNUSED(Easy_Desktop_Version);
-    Q_UNUSED(AKA_name);
-}
 QWidget *ShowKeyPlugin::itemWidget(const QString &itemKey)
 {
     Q_UNUSED(itemKey);
@@ -226,7 +228,8 @@ QWidget *ShowKeyPlugin::itemPopupApplet(const QString &itemKey)
     {
         return nullptr;
     }
-    if (!m_pluginWidget->can_popup)
+
+    if (!m_pluginWidget->can_popup && !m_update_sender)
     {
         if (m_update_sender)
         {
@@ -234,13 +237,16 @@ QWidget *ShowKeyPlugin::itemPopupApplet(const QString &itemKey)
         }
         return nullptr;
     }
+
     m_popupWidget->size_x_this = 675;
     m_popupWidget->setMinimumSize(675, 350);
     m_popupWidget->resize(675, 350);
+
     if (m_update_sender)
     {
         m_update_sender->Send();
     }
+
     return m_popupWidget;
 }
 bool ShowKeyPlugin::pluginIsAllowDisable()
@@ -387,7 +393,12 @@ void ShowKeyPlugin::connectUiSignals()
     connect(m_pluginWidget, &InformationWidget::layoutChanged, this, &ShowKeyPlugin::onLayoutChanged);
     connect(m_pluginWidget, &InformationWidget::playlistChanged, this, &ShowKeyPlugin::onPlaylistChanged);
     connect(m_pluginWidget, &InformationWidget::save, this, [this]() { save(); });
-    connect(m_pluginWidget, &InformationWidget::load, this, [this]() { load(); });
+    connect(m_pluginWidget, &InformationWidget::load, this, [this]()
+    {
+        load();
+        applyLoadedData();
+        m_pluginWidget->already_start = false;
+    });
     connect(m_pluginWidget, &InformationWidget::font_setting, this, [this]() { font_setting(); });
     connect(m_pluginWidget, &InformationWidget::color_setting, this, [this]() { color_setting(); });
     connect(m_popupWidget, &InformationPopup::seekRequested, this, &ShowKeyPlugin::onSeekRequested);
@@ -399,6 +410,18 @@ void ShowKeyPlugin::connectUiSignals()
     connect(m_popupWidget, &InformationPopup::cleanAllRequested, this, &ShowKeyPlugin::onCleanAllRequested);
     connect(m_popupWidget, &InformationPopup::removeTrackRequested, this, &ShowKeyPlugin::onRemoveTrackRequested);
     connect(m_popupWidget, &InformationPopup::deleteFileRequested, this, &ShowKeyPlugin::onDeleteFileRequested);
+    connect(m_popupWidget, &InformationPopup::openFileLocationRequested, this, &ShowKeyPlugin::onOpenFileLocationRequested);
+    connect(m_popupWidget, &InformationPopup::openLocationSettingRequested, this, &ShowKeyPlugin::onOpenFileLocationSettingRequested);
+    connect(m_popupWidget, &InformationPopup::transSettingRequested, this, [this]()
+    {
+        if (play_main->isHosted())
+        {
+            QMessageBox::information(nullptr, tr("提示"),
+                tr("当前由 Easy_Desktop 提供翻译设置，\n请在 Easy_Desktop 的翻译设置中修改。"));
+            return;
+        }
+        Trans_Settings_Dialog::showDialog(nullptr);
+    });
     connect(m_popupWidget, &InformationPopup::moveUpRequested, this, &ShowKeyPlugin::onMoveUpRequested);
     connect(m_popupWidget, &InformationPopup::moveDownRequested, this, &ShowKeyPlugin::onMoveDownRequested);
     connect(m_popupWidget, &InformationPopup::waitToDoRequested, this, &ShowKeyPlugin::onWaitToDoRequested);
@@ -427,20 +450,49 @@ void ShowKeyPlugin::connectUiSignals()
 }
 void ShowKeyPlugin::timer_update()
 {
-    if (lyric_time.isEmpty())
+    if (!m_lyricLoaded || m_lyrics.isEmpty() || play_main->state() != MusicPlayer::PlayingState)
     {
         return;
     }
-    qint64 pos = play_main->position();
-    while (lyricsID + 1 < lyric_time.size() && pos >= lyric_time[lyricsID + 1])
+    refreshLyricDisplay();
+}
+void ShowKeyPlugin::refreshLyricDisplay(qint64 pos_ms)
+{
+    if (!m_pluginWidget || !m_popupWidget || m_lyrics.isEmpty())
     {
-        ++lyricsID;
+        return;
     }
-    m_popupWidget->show_lyric->setText(lyric_text.at(lyricsID));
-    m_popupWidget->show_lyric_next->setText(lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
-    m_pluginWidget->lyric_main_1->setText(lyric_text.at(lyricsID));
-    m_pluginWidget->lyric_main_2->setText(lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
-    broadcastLyric(lyric_text.at(lyricsID), lyricsID + 1 < lyric_text.size() ? lyric_text.at(lyricsID + 1) : QString());
+    if (pos_ms < 0)
+    {
+        pos_ms = play_main->position();
+    }
+    updateLyricsIDByPosition(pos_ms);
+    QString curLyric = m_lyrics.at(lyricsID).second;
+    QString nextLyric = (lyricsID + 1 < m_lyrics.size()) ? m_lyrics.at(lyricsID + 1).second : QString();
+    m_popupWidget->show_lyric->setText(curLyric);
+    m_popupWidget->show_lyric_next->setText(nextLyric);
+    m_pluginWidget->lyric_main_1->setText(curLyric);
+    m_pluginWidget->lyric_main_2->setText(nextLyric);
+    broadcastLyric(curLyric, nextLyric);
+}
+void ShowKeyPlugin::updateLyricTimerState()
+{
+    bool shouldRun = m_lyricLoaded && !m_lyrics.isEmpty() && play_main->state() == MusicPlayer::PlayingState;
+    if (shouldRun)
+    {
+        if (!update_timer->isActive())
+        {
+            update_timer->start();
+        }
+    }
+    else if (update_timer->isActive())
+    {
+        update_timer->stop();
+    }
+    if (!shouldRun && m_lyricLoaded && !m_lyrics.isEmpty())
+    {
+        refreshLyricDisplay();
+    }
 }
 void ShowKeyPlugin::timer_to_do()
 {
@@ -495,6 +547,7 @@ void ShowKeyPlugin::onPositionChanged(qint64 pos)
 }
 void ShowKeyPlugin::onStateChanged(int state)
 {
+    updateLyricTimerState();
     if (state != MusicPlayer::PausedState || !play_main->isFinished())
     {
         return;
@@ -677,8 +730,7 @@ void ShowKeyPlugin::onCleanAllRequested()
     m_popupWidget->listmodel->setStringList(m_pluginWidget->play_files_simple);
     m_popupWidget->show_music->setModel(m_popupWidget->listmodel);
     m_popupWidget->show_music->setEditTriggers(QListView::NoEditTriggers);
-    lyric_text.clear();
-    lyric_time.clear();
+    m_lyrics.clear();
     lyricsID = 0;
     m_lyricLoaded = false;
     m_popupWidget->show_lyric->setText(QString());
@@ -738,6 +790,51 @@ void ShowKeyPlugin::onDeleteFileRequested(int row)
         Q_UNUSED(noBtn);
     }
     onRemoveTrackRequested(row);
+}
+void ShowKeyPlugin::onOpenFileLocationRequested(int row)
+{
+    if (row < 0 || row >= m_pluginWidget->play_files.size())
+    {
+        return;
+    }
+
+    QString filePath = m_pluginWidget->play_files[row];
+    QString command = open_file_location_command;
+    QString file_for_bash;
+    if (!filePath.contains('\''))
+    {
+        file_for_bash = QString("'%1'").arg(filePath);
+    }
+    else
+    {
+        QString escaped = filePath;
+        escaped.replace("'", "'\\''");
+        file_for_bash = QString("'%1'").arg(escaped);
+    }
+    QString process_str;
+    if (command.contains("%F"))
+    {
+        process_str = command;
+        process_str.replace("%F", file_for_bash);
+    }
+    else
+    {
+        process_str = command + " " + file_for_bash;
+    }
+
+    My_Linux_Libs::make_command(QFileInfo(m_pluginWidget->play_files[row]).path(), process_str);
+}
+void ShowKeyPlugin::onOpenFileLocationSettingRequested()
+{
+    bool ok = false;
+    QString cmd = QInputDialog::getText(nullptr, tr("打开文件所在位置命令"),
+                                        tr("用 %F 代表文件路径："),
+                                        QLineEdit::Normal, open_file_location_command, &ok);
+    if (!ok)
+    {
+        return;
+    }
+    open_file_location_command = cmd.trimmed();
 }
 void ShowKeyPlugin::onMoveUpRequested(int row)
 {
@@ -896,8 +993,7 @@ void ShowKeyPlugin::switchToTrack(int idx, bool autoPlay)
 }
 void ShowKeyPlugin::loadLyricForCurrentTrack()
 {
-    lyric_time.clear();
-    lyric_text.clear();
+    m_lyrics.clear();
     lyricsID = 0;
     m_lyricLoaded = false;
     m_popupWidget->show_lyric->setText(QString());
@@ -906,6 +1002,7 @@ void ShowKeyPlugin::loadLyricForCurrentTrack()
     m_pluginWidget->lyric_main_2->setText(QString());
     if (m_pluginWidget->play_files.isEmpty())
     {
+        updateLyricTimerState();
         return;
     }
     int idx = qBound(0, m_popupWidget->now_playing, m_pluginWidget->play_files.size() - 1);
@@ -922,9 +1019,11 @@ void ShowKeyPlugin::loadLyricForCurrentTrack()
         m_popupWidget->show_lyric->setText(QStringLiteral("无歌词"));
         m_pluginWidget->lyric_main_1->setText(QStringLiteral("无歌词"));
         m_lyricLoaded = true;
+        updateLyricTimerState();
         return;
     }
     QRegularExpression re(QStringLiteral("\\[(\\d+)?:(\\d+)?(\\.\\d+)?\\](.*)?"));
+    QVector<QPair<qint64, QString> > parsed;
     while (!file.atEnd())
     {
         QByteArray line = file.readLine();
@@ -932,34 +1031,49 @@ void ShowKeyPlugin::loadLyricForCurrentTrack()
         QRegularExpressionMatch m = re.match(lineStr);
         if (m.hasMatch())
         {
-            int totalTime = m.captured(1).toInt() * 60000 + m.captured(2).toInt() * 1000;
+            qint64 totalTime = m.captured(1).toLongLong() * 60000 + m.captured(2).toLongLong() * 1000;
+            if (!m.captured(3).isEmpty())
+            {
+                QString msStr = m.captured(3);
+                msStr.remove(QChar('.'));
+                while (msStr.size() < 3)
+                {
+                    msStr.append(QChar('0'));
+                }
+                totalTime += msStr.left(3).toLongLong();
+            }
             QString currentText = m.captured(4);
-            lyric_text.append(currentText);
-            lyric_time.append(totalTime);
+            parsed.append(QPair<qint64, QString>(totalTime, currentText));
         }
     }
     file.close();
+    std::sort(parsed.begin(), parsed.end(), [](const QPair<qint64, QString> &a, const QPair<qint64, QString> &b)
+    {
+        return a.first < b.first;
+    });
+    m_lyrics = parsed;
     m_lyricLoaded = true;
-    if (lyric_text.isEmpty())
+    if (m_lyrics.isEmpty())
     {
         m_popupWidget->show_lyric->setText(QStringLiteral("无歌词"));
         m_pluginWidget->lyric_main_1->setText(QStringLiteral("无歌词"));
     }
+    updateLyricTimerState();
 }
 void ShowKeyPlugin::updateLyricsIDByPosition(qint64 pos_ms)
 {
-    if (lyric_time.isEmpty())
+    if (m_lyrics.isEmpty())
     {
         lyricsID = 0;
         return;
     }
     int lo = 0;
-    int hi = lyric_time.size() - 1;
+    int hi = m_lyrics.size() - 1;
     int idx = 0;
     while (lo <= hi)
     {
         int mid = (lo + hi) / 2;
-        if (lyric_time[mid] <= pos_ms)
+        if (m_lyrics[mid].first <= pos_ms)
         {
             idx = mid;
             lo = mid + 1;
@@ -1105,8 +1219,8 @@ void ShowKeyPlugin::applyStyle()
     m_pluginWidget->getting_music_widget->show_reply_music->setStyleSheet(listQss);
 
     QString btnQss = QString(
-        "QPushButton{background:rgba(0,0,0,10);color:%1;border:none;border-radius:4px;padding:4px;}"
-        "QPushButton:hover{background:rgba(0,0,0,25);color:%1;}"
+        "QPushButton{background:rgba(0,0,0,25);color:%1;border:none;border-radius:10px;padding:3px;}"
+        "QPushButton:hover{background:rgba(0,0,0,100);color:%1;}"
     ).arg(hexColor);
     m_popupWidget->get_music_button->setStyleSheet(btnQss);
 
@@ -1118,6 +1232,9 @@ void ShowKeyPlugin::applyStyle()
     m_pluginWidget->show_name->setStyleSheet(textQss);
     m_tipsWidget->setStyleSheet(textQss);
     m_popupWidget->name->setStyleSheet(textQss);
+    m_popupWidget->show_lyric->setStyleSheet(textQss);
+    m_popupWidget->show_lyric_next->setStyleSheet(textQss);
+    m_popupWidget->get_music_text->setStyleSheet(textQss);
     m_pluginWidget->getting_music_widget->name->setStyleSheet(textQss);
     m_pluginWidget->getting_music_widget->setvolume->setTextColor(color);
     m_pluginWidget->getting_music_widget->setmusic_time->setTextColor(color);
@@ -1159,6 +1276,7 @@ void ShowKeyPlugin::loadLoaderPathsFromSettings()
 {
     QDir().mkpath(QDir::homePath() + "/.config/music-island");
     QSettings s(QDir::homePath() + "/.config/music-island/loader.ini", QSettings::IniFormat);
+    s.setIniCodec("UTF-8");
     s.beginGroup("paths");
     if (s.contains("Qt5Network")) { Global_Loader::defaultPath_Qt5Network = s.value("Qt5Network").toString(); }
     if (s.contains("libpulse")) { Global_Loader::defaultPath_libpulse = s.value("libpulse").toString(); }
@@ -1209,8 +1327,7 @@ void ShowKeyPlugin::load()
     m_popupWidget->now_playing = 0;
     m_pluginWidget->play_files_simple.clear();
     m_pluginWidget->play_files.clear();
-    lyric_text.clear();
-    lyric_time.clear();
+    m_lyrics.clear();
     lyricsID = 0;
     m_lyricLoaded = false;
     m_loadedSeekMs = 0;
@@ -1357,6 +1474,17 @@ void ShowKeyPlugin::load()
         m_pluginWidget->lyric_show->lyric_can_move = (m_popupWidget->the_way_of_lyric == 1);
     }
     resizeCarrier();
+
+    QSettings s(QDir::homePath() + "/.local/lib/music-island-c++p/file_manager.ini", QSettings::IniFormat);
+    s.setIniCodec("UTF-8");
+    s.beginGroup("file_manager");
+    QString cmd = s.value("open_location_command").toString().trimmed();
+    s.endGroup();
+    if (cmd.isEmpty())
+    {
+        cmd = "dde-file-manager --show-item %F";
+    }
+    open_file_location_command = cmd;
 }
 void ShowKeyPlugin::applyLoadedData()
 {
@@ -1383,8 +1511,10 @@ void ShowKeyPlugin::applyLoadedData()
         {
             if (s == MusicPlayer::LoadedMedia && m_pendingSeekMs >= 0)
             {
-                play_main->setPosition(m_pendingSeekMs);
+                qint64 seekMs = m_pendingSeekMs;
+                play_main->setPosition(seekMs);
                 m_pendingSeekMs = -1;
+                refreshLyricDisplay(seekMs);
                 QObject::disconnect(*conn);
                 delete conn;
             }
@@ -1438,6 +1568,13 @@ void ShowKeyPlugin::save()
     f2 << m_pluginWidget->getting_music_widget->set_music_speed_main->value() << "\n";
     f2 << m_popupWidget->set_music_pitch_main->value() << "\n";
     f2.close();
+
+    SecureSettings s(QDir::homePath() + "/.local/lib/music-island-c++p/file_manager.ini");
+    s.setIniCodec("UTF-8");
+    s.beginGroup("file_manager");
+    if (open_file_location_command != "dde-file-manager --show-item %F") s.setValue("open_location_command", open_file_location_command);
+    s.endGroup();
+    s.syncSecure(true);
 }
 void ShowKeyPlugin::color_setting()
 {

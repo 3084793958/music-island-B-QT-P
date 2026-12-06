@@ -10,6 +10,7 @@
 
 class QNetwork_Loader_Interface;
 class MusicPlayer;
+class Download_Progress_Dialog;
 
 class InformationGetmusic : public QWidget
 {
@@ -48,6 +49,7 @@ public:
     QPushButton *only_lyric = nullptr;
     QStringListModel *listmodel = new QStringListModel(this);
     QTimer *button_timer = new QTimer(this);
+    Download_Progress_Dialog *m_download_dialog = nullptr;
 
     int page = 0;
     QString s_music_name;
@@ -93,6 +95,7 @@ private:
 
     QNetwork_Loader_Interface *m_netLoader = nullptr;
     MusicPlayer *m_tryPlayer = nullptr;
+    int m_currentTryRow = -1;
     QList<MusicPlatform *> m_platforms;
     MusicPlatform *m_currentPlatform = nullptr;
     bool m_fading = false;

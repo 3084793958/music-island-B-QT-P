@@ -12,6 +12,8 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QMessageBox>
+#include "core/tools/secure_settings/securesettings.h"
+
 MusicIsland_Loader_Dialog::MusicIsland_Loader_Dialog(QWidget *parent)
     : QDialog(parent)
 {
@@ -77,6 +79,7 @@ void MusicIsland_Loader_Dialog::initUI()
 void MusicIsland_Loader_Dialog::loadFromSettings()
 {
     QSettings s(QDir::homePath() + "/.config/music-island/loader.ini", QSettings::IniFormat);
+    s.setIniCodec("UTF-8");
     s.beginGroup("paths");
     for (auto &row : m_pathRows)
     {
@@ -99,7 +102,8 @@ void MusicIsland_Loader_Dialog::loadFromSettings()
 void MusicIsland_Loader_Dialog::saveToSettings()
 {
     QDir().mkpath(QDir::homePath() + "/.config/music-island");
-    QSettings s(QDir::homePath() + "/.config/music-island/loader.ini", QSettings::IniFormat);
+    SecureSettings s(QDir::homePath() + "/.config/music-island/loader.ini");
+    s.setIniCodec("UTF-8");
     s.beginGroup("paths");
     for (auto &row : m_pathRows)
     {
@@ -112,6 +116,7 @@ void MusicIsland_Loader_Dialog::saveToSettings()
         s.setValue(row.key, row.spin->value());
     }
     s.endGroup();
+    s.syncSecure(true);
 }
 void MusicIsland_Loader_Dialog::onAccepted()
 {

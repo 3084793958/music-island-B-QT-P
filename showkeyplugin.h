@@ -7,6 +7,8 @@
 #include <QColor>
 #include <QFont>
 #include <QStringList>
+#include <QVector>
+#include <QPair>
 #include <functional>
 #include <memory>
 #include "interfaces/dde-dock/v1.2.3/pluginsiteminterface.h"
@@ -21,6 +23,8 @@ class ShowKeyPlugin : public QObject, PluginsItemInterface
     Q_INTERFACES(PluginsItemInterface)
     Q_PLUGIN_METADATA(IID "com.deepin.dock.PluginsItemInterface" FILE "music-island.json")
 public:
+    static QString open_file_location_command;
+
     explicit ShowKeyPlugin(QObject *parent = nullptr);
     ~ShowKeyPlugin() override;
     const QString pluginName() const override;
@@ -42,7 +46,6 @@ public:
     void Trans_Update() override;
     void init_V_0_0_3(const QStringList &loaderNames, const P_Sender *seek_loader_sender, const P_Sender *recive_loader_sender) override;
     void call_plugin_save() override;
-    void easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name) override;
 public slots:
     void timer_update();
     void timer_to_do();
@@ -61,6 +64,8 @@ private slots:
     void onCleanAllRequested();
     void onRemoveTrackRequested(int row);
     void onDeleteFileRequested(int row);
+    void onOpenFileLocationRequested(int row);
+    void onOpenFileLocationSettingRequested();
     void onMoveUpRequested(int row);
     void onMoveDownRequested(int row);
     void onWaitToDoRequested(int way, int ms);
@@ -80,6 +85,8 @@ private:
     void applyLoadedData();
     void switchToTrack(int idx, bool autoPlay);
     void loadLyricForCurrentTrack();
+    void updateLyricTimerState();
+    void refreshLyricDisplay(qint64 pos_ms = -1);
     void updateLyricsIDByPosition(qint64 pos_ms);
     void broadcastLyric(const QString &text1, const QString &text2);
     void rebuildPlaylistModel();
@@ -112,8 +119,7 @@ private:
     qint64 m_loadedSeekMs = 0;
     qint64 m_loadedTotalMs = 0;
     int m_loadedSeekPercent = 0;
-    QList<QString> lyric_text;
-    QList<int> lyric_time;
+    QVector<QPair<qint64, QString> > m_lyrics;
     int lyricsID = 0;
     bool m_lyricLoaded = false;
     QColor color = Qt::black;

@@ -19,6 +19,7 @@
 #include "interfaces/dde-dock/v1.2.3/pluginsiteminterface.h"
 #include "core/tools/trans/trans_action.h"
 #include "media_widgetaction_button.h"
+class Search_Suggest_Dialog;
 
 
 
@@ -63,6 +64,7 @@ public:
     Trans_Action *move_down = nullptr;
     Trans_Action *move_out = nullptr;
     Trans_Action *del_file = nullptr;
+    Trans_Action *open_file_location = nullptr;
     Trans_Action *get_lyric = nullptr;
     Trans_Menu *wait_to_do = nullptr;
     Trans_Action *wait_to_play = nullptr;
@@ -70,6 +72,9 @@ public:
     Trans_Action *wait_to_stop = nullptr;
     Trans_Action *clean_all_wait = nullptr;
     Trans_Action *m_loaderSettingAction = nullptr;
+    Trans_Action *m_openLocationSettingAction = nullptr;
+    Trans_Action *m_transSettingAction = nullptr;
+    Search_Suggest_Dialog *m_searchDialog = nullptr;
 
     QListView *show_music = nullptr;
     QStringListModel *listmodel = new QStringListModel(this);
@@ -106,6 +111,7 @@ signals:
     void cleanAllRequested();
     void removeTrackRequested(int row);
     void deleteFileRequested(int row);
+    void openFileLocationRequested(int row);
     void moveUpRequested(int row);
     void moveDownRequested(int row);
     void waitToDoRequested(int way, int ms);
@@ -114,6 +120,8 @@ signals:
     void setBackColorRequested();
     void getLyricRequested();
     void loaderSettingRequested();
+    void openLocationSettingRequested();
+    void transSettingRequested();
 
 public slots:
     void qslider_doing(int value);

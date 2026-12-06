@@ -31,11 +31,13 @@ HEADERS += \
     musicplatform.h \
     platform_netease.h \
     informationwidget.h \
-    informationpopup.h \
+    informationpopup.h \    search_suggest_dialog.h \
     media_widgetaction_button.h \
     informationlyric.h \
     informationgetmusic.h \
+    download_progress_dialog.h \
     musicisland_loader_dialog.h \
+    trans_settings_dialog.h \
     showkeyplugin.h \
     interfaces/loader/alsa_loader_interface.h \
     interfaces/loader/ffmpeg_loader_interface.h \
@@ -43,7 +45,12 @@ HEADERS += \
     interfaces/loader/multimedia_loader_interface.h \
     interfaces/loader/pulse_loader_interface.h \
     interfaces/loader/qdbus_loader_interface.h \
-    interfaces/loader/qnetwork_loader_interface.h
+    interfaces/loader/qnetwork_loader_interface.h \
+    core/tools/secure_settings/securefilesaver.h \
+    core/tools/secure_settings/securesettings.h \
+    core/tools/secure_settings/settingsserializer.h \
+    core/tools/command/commandblacklist.h \
+    core/tools/command/my_linux_libs.h
 
 SOURCES += \
     interfaces/easy_desktop_class.cpp \
@@ -67,10 +74,18 @@ SOURCES += \
     platform_netease.cpp \
     informationwidget.cpp \
     informationpopup.cpp \
+    search_suggest_dialog.cpp \
     informationlyric.cpp \
     informationgetmusic.cpp \
+    download_progress_dialog.cpp \
     musicisland_loader_dialog.cpp \
-    showkeyplugin.cpp
+    trans_settings_dialog.cpp \
+    showkeyplugin.cpp \
+    core/tools/secure_settings/securefilesaver.cpp \
+    core/tools/secure_settings/securesettings.cpp \
+    core/tools/secure_settings/settingsserializer.cpp \
+    core/tools/command/commandblacklist.cpp \
+    core/tools/command/my_linux_libs.cpp
 
 DISTFILES += music-island.json
 RESOURCES += music-island.qrc

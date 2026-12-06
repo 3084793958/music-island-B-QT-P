@@ -2,6 +2,7 @@
 #include "core/dialog/time_dialog.h"
 #include "core/dialog/single_int_dialog.h"
 #include "core/tools/trans/trans_sender.h"
+#include "search_suggest_dialog.h"
 #include <QInputDialog>
 #include <QApplication>
 #include <QMessageBox>
@@ -86,6 +87,7 @@ InformationPopup::InformationPopup(QWidget *parent)
     move_down = new Trans_Action(tr("下移"), QT_TRANSLATE_NOOP("InformationPopup", "下移"), "InformationPopup", this);
     move_out = new Trans_Action(tr("移出列表"), QT_TRANSLATE_NOOP("InformationPopup", "移出列表"), "InformationPopup", this);
     del_file = new Trans_Action(tr("删除文件"), QT_TRANSLATE_NOOP("InformationPopup", "删除文件"), "InformationPopup", this);
+    open_file_location = new Trans_Action(tr("打开文件所在位置"), QT_TRANSLATE_NOOP("InformationPopup", "打开文件所在位置"), "InformationPopup", this);
     get_lyric = new Trans_Action(tr("配置歌词"), QT_TRANSLATE_NOOP("InformationPopup", "配置歌词"), "InformationPopup", this);
     wait_to_do = new Trans_Menu(tr("等待执行"), QT_TRANSLATE_NOOP("InformationPopup", "等待执行"), "InformationPopup", this);
     wait_to_play = new Trans_Action(tr("播放"), QT_TRANSLATE_NOOP("InformationPopup", "播放"), "InformationPopup", this);
@@ -93,6 +95,8 @@ InformationPopup::InformationPopup(QWidget *parent)
     wait_to_stop = new Trans_Action(tr("停止"), QT_TRANSLATE_NOOP("InformationPopup", "停止"), "InformationPopup", this);
     clean_all_wait = new Trans_Action(tr("清除执行"), QT_TRANSLATE_NOOP("InformationPopup", "清除执行"), "InformationPopup", this);
     m_loaderSettingAction = new Trans_Action(tr("动态库加载设置"), QT_TRANSLATE_NOOP("InformationPopup", "动态库加载设置"), "InformationPopup", this);
+    m_openLocationSettingAction = new Trans_Action(tr("打开文件所在位置设置"), QT_TRANSLATE_NOOP("InformationPopup", "打开文件所在位置设置"), "InformationPopup", this);
+    m_transSettingAction = new Trans_Action(tr("翻译文件设置"), QT_TRANSLATE_NOOP("InformationPopup", "翻译文件设置"), "InformationPopup", this);
 
     action_all->setIcon(QIcon(":/image/image/this.svg"));
     action_this->setIcon(QIcon(":/image/image/this.svg"));
@@ -125,6 +129,7 @@ InformationPopup::InformationPopup(QWidget *parent)
     Qlist_menu->addAction(move_down);
     Qlist_menu->addAction(move_out);
     Qlist_menu->addAction(del_file);
+    Qlist_menu->addAction(open_file_location);
     Qlist_menu->addAction(get_lyric);
     wait_to_do->addAction(wait_to_play);
     wait_to_do->addAction(wait_to_pause);
@@ -132,6 +137,8 @@ InformationPopup::InformationPopup(QWidget *parent)
     wait_to_do->addAction(clean_all_wait);
     menu->addMenu(wait_to_do);
     menu->addAction(m_loaderSettingAction);
+    menu->addAction(m_openLocationSettingAction);
+    menu->addAction(m_transSettingAction);
 
     show_music = new QListView(this);
     show_music->viewport()->installEventFilter(this);
@@ -242,8 +249,7 @@ InformationPopup::InformationPopup(QWidget *parent)
     refreshDynamicText();
 }
 InformationPopup::~InformationPopup()
-{
-}
+{}
 void InformationPopup::refreshDynamicText()
 {
     setvolume->setText(tr("设置音量\n%1%").arg(set_volume_main->value()));
@@ -342,15 +348,25 @@ void InformationPopup::on_pitch_clicked()
 }
 void InformationPopup::get_music_on()
 {
-    bool ok = false;
-    QString text = QInputDialog::getText(nullptr, tr("输入音乐名称"), tr("输入音乐名称"),
-                                         QLineEdit::Normal, get_music_text->text(), &ok);
-    if (!ok || text.isEmpty())
+    if (!m_searchDialog)
     {
-        return;
+        m_searchDialog = new Search_Suggest_Dialog(this);
+        connect(m_searchDialog, &Search_Suggest_Dialog::searchConfirmed, this, [this](const QString &text)
+        {
+            if (text.isEmpty())
+            {
+                return;
+            }
+            get_music_text->setText(text);
+            emit searchRequested(text);
+        });
     }
-    get_music_text->setText(text);
-    emit searchRequested(text);
+    m_searchDialog->setKeyword(get_music_text->text());
+    QPoint buttonPos = get_music_button->mapToGlobal(QPoint(0, get_music_button->height()));
+    m_searchDialog->move(buttonPos);
+    m_searchDialog->show();
+    m_searchDialog->raise();
+    m_searchDialog->activateWindow();
 }
 void InformationPopup::contextMenuEvent(QContextMenuEvent *event)
 {
@@ -465,6 +481,14 @@ void InformationPopup::contextMenuEvent(QContextMenuEvent *event)
         {
             emit loaderSettingRequested();
         }
+        else if (know_what == m_openLocationSettingAction)
+        {
+            emit openLocationSettingRequested();
+        }
+        else if (know_what == m_transSettingAction)
+        {
+            emit transSettingRequested();
+        }
         else
         {
             if (menu_sender)
@@ -512,6 +536,10 @@ void InformationPopup::contextMenuEvent(QContextMenuEvent *event)
                 emit deleteFileRequested(row);
             }
             Q_UNUSED(disagreeButton);
+        }
+        else if (know_what == open_file_location)
+        {
+            emit openFileLocationRequested(row);
         }
         else if (know_what == get_lyric)
         {
